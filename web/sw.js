@@ -1,7 +1,7 @@
 // Offline support: serve the app from cache, refresh it in the background.
-const CACHE = "football-brain-v1";
+const CACHE = "football-brain-v2";
 const FILES = ["./", "index.html", "style.css", "app.js", "flags.js", "manifest.webmanifest",
-  "data/players.json", "data/top10.json", "data/lineups.json", "data/hotcold.json", "icons/icon-192.png"];
+  "data/players.json", "data/top10.json", "data/lineups.json", "data/hotcold.json", "icons/icon-192.png", "fonts/barlow-condensed-latin-800-normal.woff2", "fonts/barlow-condensed-latin-600-normal.woff2", "fonts/barlow-latin-400-normal.woff2", "fonts/barlow-latin-600-normal.woff2"];
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
