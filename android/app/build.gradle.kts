@@ -1,0 +1,46 @@
+plugins {
+    id("com.android.application")
+    id("org.jetbrains.kotlin.android")
+}
+
+android {
+    namespace = "com.sooforce.footballbrain"
+    compileSdk = 34
+
+    defaultConfig {
+        applicationId = "com.sooforce.footballbrain"
+        minSdk = 24
+        targetSdk = 34
+        versionCode = (System.getenv("GITHUB_RUN_NUMBER") ?: "1").toInt()
+        versionName = "1.0.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+    }
+
+    // The game itself lives in /web and is bundled into the app as-is.
+    sourceSets["main"].assets.srcDir("../../web")
+
+    signingConfigs {
+        create("release") {
+            storeFile = file("football-brain.keystore")
+            storePassword = "footballbrain"
+            keyAlias = "footballbrain"
+            keyPassword = "footballbrain"
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("release")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+    kotlinOptions { jvmTarget = "17" }
+}
+
+dependencies {
+    implementation("androidx.core:core-ktx:1.13.1")
+    implementation("androidx.activity:activity-ktx:1.9.2")
+    implementation("androidx.webkit:webkit:1.11.0")
+}

@@ -1,0 +1,26 @@
+{
+  "extra_players": [
+    {"id": -1, "n": "Alan Shearer", "nat": "England", "pos": "FWD", "p2": "CF", "by": 1970, "cl": [], "lg": ["GB1"], "fm": 900},
+    {"id": -2, "n": "Robbie Fowler", "nat": "England", "pos": "FWD", "p2": "CF", "by": 1975, "cl": [], "lg": ["GB1"], "fm": 600}
+  ],
+  "lists": [
+    {
+      "title": "Premier League all-time top scorers",
+      "sub": "All seasons since 1992/93. Checked against ESPN, Liverpool FC and NBC Sports",
+      "unit": "goals",
+      "kind": "goals",
+      "answers": [
+        {"id": -1, "rank": 1, "value": 260},
+        {"id": 132098, "rank": 2, "value": 213},
+        {"id": 3332, "rank": 3, "value": 208},
+        {"id": 148455, "rank": 4, "value": null},
+        {"id": 3238, "rank": 5, "value": 187},
+        {"id": 26399, "rank": 6, "value": 184},
+        {"id": 3163, "rank": 7, "value": 177},
+        {"id": 3207, "rank": 8, "value": 175},
+        {"id": -2, "rank": 9, "value": 163},
+        {"id": 3875, "rank": 10, "value": 162}
+      ]
+    }
+  ]
+}
