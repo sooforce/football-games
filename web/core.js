@@ -785,6 +785,8 @@ function routeNow() {
   else if (INFO_PAGES[page]) INFO_PAGES[page](parts);
   else if (ONLINE_PAGES.includes(page) && window.ONLINE) window.ONLINE.render(page, parts);
   else renderHome();
+  const robots = $('meta[name="robots"]');
+  if (robots) robots.content = page === "admin" ? "noindex, nofollow" : "index, follow";
   const h1 = $("h1", app);
   document.title = page && h1 ? `${h1.textContent} | ${APP_NAME}` : `${APP_NAME}: Know the game. Own the Legacy.`;
 }

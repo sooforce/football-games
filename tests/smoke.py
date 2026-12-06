@@ -22,6 +22,7 @@ SHOTS = os.environ.get("SHOTS")  # folder for screenshots, optional
 CHROME = os.environ.get("CHROME")  # use an installed Chrome instead of Playwright's
 
 failures = []
+IS_ADMIN = {"v": True}
 
 
 def check(ok, what):
@@ -50,7 +51,7 @@ async def fake_db(route):
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
     if "rpc/is_admin" in u:
-        return await route.fulfill(status=200, body="true", headers={"content-type": "application/json"})
+        return await route.fulfill(status=200, body="true" if IS_ADMIN["v"] else "false", headers={"content-type": "application/json"})
     if req.method in ("POST", "DELETE"):
         return await route.fulfill(status=201, body="")
     body = []
@@ -168,6 +169,11 @@ async def main():
         await pg.wait_for_selector(".admin-item", timeout=5000)
         check(await pg.locator(".admin-item.flagged").count() == 1, "puzzle reported twice is flagged")
         await shot("admin")
+        IS_ADMIN["v"] = False
+        await pg.goto(BASE + "#/")
+        await pg.goto(BASE + "#/admin")
+        await pg.wait_for_timeout(800)
+        check(await pg.evaluate("location.hash") == "#/" and await pg.locator(".fixtures").count() == 1, "non-admins are sent home without hints")
 
         print("What's new and offline notice")
         await pg.evaluate("store.data.lastVersion = '0.1'; store.save()")

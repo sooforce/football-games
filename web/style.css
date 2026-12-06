@@ -575,3 +575,4 @@ body.is-offline .updatebar { bottom: calc(70px + env(safe-area-inset-bottom, 0px
 
 /* ---------- focus visibility (keyboard) ---------- */
 a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--green-hi); outline-offset: 2px; }
+.admin-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }

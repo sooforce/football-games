@@ -4,26 +4,44 @@
 
 async function renderAdmin(tab = "reports") {
   app.innerHTML = "";
-  app.append(h(`<h1 class="page-title">Admin</h1>`));
   if (!ACCOUNT.user()) {
-    app.append(h(`<p class="note">Sign in with your admin email.</p>`));
+    // Neutral sign-in screen: nothing here says this is an admin page.
+    app.append(h(`<h1 class="page-title">Sign in</h1>`));
     app.append(ACCOUNT.block());
     return;
   }
+  app.innerHTML = skeletonPage();
   let isAdmin = false;
-  try { isAdmin = await ACCOUNT.api("rpc/is_admin", { method: "POST", body: "{}" }); } catch (e) { /* offline */ }
-  if (!isAdmin) {
-    app.append(h(`<div class="statblock"><h2>No access</h2><p class="note">${esc(ACCOUNT.user().email)} isn't an admin. Add it to the admins table in Supabase.</p></div>`));
-    return;
-  }
+  try { isAdmin = (await ACCOUNT.api("rpc/is_admin", { method: "POST", body: "{}" })) === true; } catch (e) { isAdmin = false; }
+  if (!location.hash.startsWith("#/admin")) return; // the player moved on while we checked
+  if (!isAdmin) { location.replace("#/"); return; } // not an admin: behave like an unknown page
+  app.innerHTML = "";
+  const head = h(`<div class="admin-head"><h1 class="page-title">Admin</h1><button class="btn quiet small"><span>Sign out</span></button></div>`);
+  $("button", head).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
+  app.append(head);
   const tabs = [["reports", "Reports"], ["feedback", "Feedback"], ["players", "Nicknames"], ["errors", "Errors"]];
+  if (!tabs.some(([k]) => k === tab)) tab = "reports";
   const seg = h(`<div class="seg">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`);
   seg.onclick = (e) => { const b = e.target.closest("button"); if (b) renderAdmin(b.dataset.t); };
   app.append(seg);
   const box = h(`<div class="admin-box">${skeletonRows(5)}</div>`);
   app.append(box);
+  armAdminTimeout();
   try { await ADMIN_TABS[tab](box); }
-  catch (e) { box.innerHTML = `<p class="note">Couldn't load this. Check the connection and that the admin SQL has been run.</p>`; }
+  catch (e) { box.innerHTML = `<p class="note">Couldn't load this. Check your connection and try again.</p>`; }
+}
+
+/* Leave the admin screen after 15 minutes without activity, so an unattended phone doesn't stay open on it. */
+function armAdminTimeout() {
+  if (armAdminTimeout.on) return;
+  armAdminTimeout.on = true;
+  let last = Date.now();
+  const touch = () => (last = Date.now());
+  ["pointerdown", "keydown", "scroll"].forEach((ev) => addEventListener(ev, touch, { passive: true }));
+  const t = setInterval(() => {
+    if (!location.hash.startsWith("#/admin")) { clearInterval(t); armAdminTimeout.on = false; return; }
+    if (Date.now() - last > 15 * 60 * 1000) { clearInterval(t); armAdminTimeout.on = false; app.innerHTML = ""; location.replace("#/"); }
+  }, 30000);
 }
 
 const when = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
@@ -61,7 +79,7 @@ const ADMIN_TABS = {
         <button class="btn quiet small"><span>Delete</span></button></section>`);
       $("button", el).onclick = async () => {
         if (!confirm("Delete this message?")) return;
-        await ACCOUNT.api(`feedback?id=eq.${r.id}`, { method: "DELETE" });
+        await ACCOUNT.api(`feedback?id=eq.${encodeURIComponent(r.id)}`, { method: "DELETE" });
         el.remove();
       };
       box.append(el);
