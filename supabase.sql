@@ -56,13 +56,14 @@ create policy "add room results" on public.room_results for insert to anon, auth
 grant select, insert on public.scores, public.rooms, public.room_results to anon, authenticated;
 
 -- Daily board: each player's best score per game, added up per day.
+create or replace view public.best_scores with (security_invoker = true) as
+select day, game, device, max(nick) as nick, max(pts) as best
+from public.scores
+group by day, game, device;
+
 create or replace view public.daily_board with (security_invoker = true) as
 select day, device, max(nick) as nick, sum(best) as total, count(*) as games
-from (
-  select day, game, device, max(nick) as nick, max(pts) as best
-  from public.scores
-  group by day, game, device
-) t
+from public.best_scores
 group by day, device;
 
-grant select on public.daily_board to anon, authenticated;
+grant select on public.best_scores, public.daily_board to anon, authenticated;
