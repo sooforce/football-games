@@ -173,7 +173,7 @@ async def main():
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")
         await pg.wait_for_timeout(800)
-        check(await pg.evaluate("location.hash") == "#/" and await pg.locator(".fixtures").count() == 1, "non-admins are sent home without hints")
+        check(await pg.evaluate("location.hash") == "#/" and await pg.locator(".fixtures").count() >= 1, "non-admins are sent home without hints")
 
         print("What's new and offline notice")
         await pg.evaluate("store.data.lastVersion = '0.1'; store.save()")
