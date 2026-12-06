@@ -7,15 +7,25 @@ Daily football puzzles for people with real ball knowledge. Focused on European 
 
 ## Games
 
-- **🔟 Top 10:** name the top 10 of a football list (top scorers, most appearances, club records). 3 wrong answers and you're out.
-- **📋 Line-Up:** rebuild a famous starting XI (Champions League finals, World Cup and Euro knockouts, El Clásicos). Each player is a mini Wordle on his surname, with 6 tries.
-- **🔥 Hot & Cold:** find the secret player. Every guess gets a rank showing how close you are. Team-mates, the same nation, position, age and clubs make you hotter.
+Daily puzzles (the same for everyone, new at midnight) plus unlimited Practice with Easy, Normal and Hard:
 
-Every game has a **Daily** puzzle (the same for everyone, new at midnight) and unlimited **Practice**. Streaks and stats are saved on your device, and results can be shared as emoji grids.
+- **Top 10:** name the top 10 of a list (scorers, appearances, club records, record transfers, lists by nationality). 3 wrong answers and you're sent off.
+- **Line-Up:** rebuild a famous starting XI, guessing each surname Wordle-style.
+- **Hot & Cold:** find the secret player. Every guess is ranked by how close it is.
+- **Career Path:** guess the player from his clubs, revealed one at a time.
+- **Grid:** 3×3 squares, each needing a player who played for both clubs (or club and country).
+- **Who Am I?:** clues appear one by one, and fewer clues means more points.
+- **Higher or Lower:** endless runs comparing career goals and games.
+
+Also: player profiles after every answer, 15 badges, challenge-a-friend links, animated result cards to share as images, daily and weekly leaderboards, live head-to-head rooms, and a daily reminder notification in the Android app.
+
+## Online features
+
+Leaderboards and head-to-head use a free Supabase project. Settings are in `web/config.js`; the database setup is in `supabase.sql` (run it once in the Supabase SQL editor).
 
 ## Project layout
 
-- `web/`: the game (plain HTML/CSS/JS, no build step) and its data in `web/data/`
+- `web/`: the game (plain HTML/CSS/JS, no build step): `core.js` (shared parts), `games.js` (the seven games), `online.js` (leaderboards, head-to-head), data in `web/data/`
 - `android/`: a small Android app that bundles `web/`
 - `tools/build_data.py`: regenerates `web/data/` from the open datasets
 - `.github/workflows/build.yml`: builds the APK as a GitHub Release and publishes the website to GitHub Pages

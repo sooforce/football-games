@@ -1,0 +1,68 @@
+-- Football Brain: online tables for leaderboards and head-to-head.
+-- Run once in Supabase: SQL Editor > New query > paste all of this > Run.
+-- Players can only add rows and read them. Nobody can edit or delete through the app.
+
+create table if not exists public.scores (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  day int not null check (day between 1 and 100000),
+  game text not null check (game in ('top10','lineup','hotcold','career','grid','whoami','higherlower')),
+  nick text not null check (char_length(nick) between 1 and 16),
+  device text not null check (char_length(device) between 8 and 40),
+  pts int not null check (pts between 0 and 100),
+  won boolean not null default false,
+  raw int
+);
+-- One result per player per daily puzzle (Higher or Lower can be played many times).
+create unique index if not exists scores_one_per_day on public.scores (device, game, day) where game <> 'higherlower';
+create index if not exists scores_day on public.scores (day);
+
+create table if not exists public.rooms (
+  code text primary key check (code ~ '^[A-Z]{4}$'),
+  created_at timestamptz not null default now(),
+  game text not null check (game in ('top10','lineup','hotcold','career','grid','whoami')),
+  puzzle text not null check (char_length(puzzle) <= 20),
+  host text not null check (char_length(host) between 1 and 16)
+);
+
+create table if not exists public.room_results (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  code text not null references public.rooms(code) on delete cascade,
+  device text not null check (char_length(device) between 8 and 40),
+  nick text not null check (char_length(nick) between 1 and 16),
+  pts int not null check (pts between 0 and 100),
+  unique (code, device)
+);
+
+alter table public.scores enable row level security;
+alter table public.rooms enable row level security;
+alter table public.room_results enable row level security;
+
+drop policy if exists "read scores" on public.scores;
+drop policy if exists "add scores" on public.scores;
+drop policy if exists "read rooms" on public.rooms;
+drop policy if exists "add rooms" on public.rooms;
+drop policy if exists "read room results" on public.room_results;
+drop policy if exists "add room results" on public.room_results;
+
+create policy "read scores" on public.scores for select to anon, authenticated using (true);
+create policy "add scores" on public.scores for insert to anon, authenticated with check (true);
+create policy "read rooms" on public.rooms for select to anon, authenticated using (true);
+create policy "add rooms" on public.rooms for insert to anon, authenticated with check (true);
+create policy "read room results" on public.room_results for select to anon, authenticated using (true);
+create policy "add room results" on public.room_results for insert to anon, authenticated with check (true);
+
+grant select, insert on public.scores, public.rooms, public.room_results to anon, authenticated;
+
+-- Daily board: each player's best score per game, added up per day.
+create or replace view public.daily_board with (security_invoker = true) as
+select day, device, max(nick) as nick, sum(best) as total, count(*) as games
+from (
+  select day, game, device, max(nick) as nick, max(pts) as best
+  from public.scores
+  group by day, game, device
+) t
+group by day, device;
+
+grant select on public.daily_board to anon, authenticated;

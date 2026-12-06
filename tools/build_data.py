@@ -87,6 +87,7 @@ def main():
     ap.add_argument("--tm", required=True)
     ap.add_argument("--perf", required=True)
     ap.add_argument("--sb", required=True)
+    ap.add_argument("--transfers", required=True)
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
 
@@ -127,7 +128,7 @@ def main():
     top10 = []
     answer_ids = set()
 
-    def add_list(title, sub, df, col, unit, min_apps=0, kind="goals"):
+    def add_list(title, sub, df, col, unit, min_apps=0, kind="goals", d=2):
         g = df.groupby("player_id").agg(v=(col, "sum"), apps=("nb_on_pitch", "sum"))
         g = g[g.apps >= min_apps].sort_values("v", ascending=False)
         if len(g) < 11:
@@ -144,39 +145,86 @@ def main():
                 prev = r.v
             rows.append({"id": int(pid), "rank": rank, "value": int(r.v)})
             answer_ids.add(int(pid))
-        top10.append({"title": title, "sub": sub, "unit": unit, "kind": kind, "answers": rows})
+        top10.append({"title": title, "sub": sub, "unit": unit, "kind": kind, "d": d, "answers": rows})
 
     for code, lname in LEAGUES.items():
         start = FULL_FROM[code]
         span = f"{season_label(start)} to {season_label(LAST_SEASON)}"
         lg = perf[(perf.competition_id == code) & (perf.year >= start)]
-        add_list(f"Most {lname} goals since {season_label(start)}", span, lg, "goals", "goals")
-        add_list(f"Most {lname} appearances since {season_label(start)}", span, lg, "nb_on_pitch", "apps", kind="apps")
+        add_list(f"Most {lname} goals since {season_label(start)}", span, lg, "goals", "goals", d=1)
+        add_list(f"Most {lname} appearances since {season_label(start)}", span, lg, "nb_on_pitch", "apps", kind="apps", d=2)
         gk = lg[lg.player_id.isin(prof[prof.main_position.astype(str).str.startswith("Goal")].index)]
         add_list(f"Most {lname} clean sheets since {season_label(start)}", span, gk, "clean_sheets", "clean sheets", kind="cs")
         # Single seasons
         for y in range(start, LAST_SEASON + 1):
             s = lg[lg.year == y]
-            add_list(f"Top {lname} scorers in {season_label(y)}", "Goals in that league season", s, "goals", "goals")
+            add_list(f"Top {lname} scorers in {season_label(y)}", "Goals in that league season", s, "goals", "goals", d=1 if code in ("GB1", "ES1") and y >= 2015 else 2)
         # Clubs: the 6 clubs with most seasons in the league over the span
         club_rank = lg.groupby("team_id").year.nunique().sort_values(ascending=False)
         big = lg.groupby("team_id").goals.sum().reindex(club_rank[club_rank >= 12].index).sort_values(ascending=False).head(8)
         for tid in big.index:
             s = lg[lg.team_id == tid]
             cname = club_names[tid]
-            add_list(f"{cname}: most {lname} goals since {season_label(start)}", span, s, "goals", "goals")
-            add_list(f"{cname}: most {lname} appearances since {season_label(start)}", span, s, "nb_on_pitch", "apps", kind="apps")
+            add_list(f"{cname}: most {lname} goals since {season_label(start)}", span, s, "goals", "goals", d=2)
+            add_list(f"{cname}: most {lname} appearances since {season_label(start)}", span, s, "nb_on_pitch", "apps", kind="apps", d=3)
 
     cl = perf[(perf.competition_id == "CL") & (perf.year >= FULL_FROM["CL"])]
     span = f"{season_label(FULL_FROM['CL'])} to {season_label(LAST_SEASON)}"
-    add_list(f"Most Champions League goals since {season_label(FULL_FROM['CL'])}", span, cl, "goals", "goals")
+    add_list(f"Most Champions League goals since {season_label(FULL_FROM['CL'])}", span, cl, "goals", "goals", d=1)
     add_list(f"Most Champions League appearances since {season_label(FULL_FROM['CL'])}", span, cl, "nb_on_pitch", "apps", kind="apps")
     for y in range(FULL_FROM["CL"], LAST_SEASON + 1):
         add_list(f"Top Champions League scorers in {season_label(y)}", "Goals in that season's competition, qualifiers included", cl[cl.year == y], "goals", "goals")
 
     # Five big leagues combined
     big5 = perf[perf.competition_id.isin(LEAGUES) & (perf.year >= 2014)]
-    add_list("Most goals in Europe's big five leagues since 2014/15", f"2014/15 to {season_label(LAST_SEASON)}", big5, "goals", "goals")
+    add_list("Most goals in Europe's big five leagues since 2014/15", f"2014/15 to {season_label(LAST_SEASON)}", big5, "goals", "goals", d=1)
+
+    # By nationality and by position, inside each league's complete-data window
+    nat_first = prof.citizenship.astype(str).str.split("  ").str[0].str.strip()
+    NATS = {"England": "English", "Spain": "Spanish", "France": "French", "Germany": "German", "Italy": "Italian",
+            "Brazil": "Brazilian", "Argentina": "Argentine", "Portugal": "Portuguese", "Netherlands": "Dutch", "Belgium": "Belgian"}
+    for code, lname in LEAGUES.items():
+        start = FULL_FROM[code]
+        span = f"{season_label(start)} to {season_label(LAST_SEASON)}"
+        lg = perf[(perf.competition_id == code) & (perf.year >= start)]
+        for nat, adj in NATS.items():
+            ids = nat_first[nat_first == nat].index
+            if nat in ("England",) and code != "GB1":
+                continue
+            add_list(f"Most {lname} goals by {adj} players since {season_label(start)}", span, lg[lg.player_id.isin(ids)], "goals", "goals", d=2 if code == "GB1" else 3)
+        defs = prof[prof.main_position.astype(str).str.startswith("Def")].index
+        mids = prof[prof.main_position.astype(str).str.startswith("Mid")].index
+        add_list(f"Most {lname} goals by defenders since {season_label(start)}", span, lg[lg.player_id.isin(defs)], "goals", "goals", d=3)
+        add_list(f"Most {lname} goals by midfielders since {season_label(start)}", span, lg[lg.player_id.isin(mids)], "goals", "goals", d=2)
+    for nat, adj in NATS.items():
+        ids = nat_first[nat_first == nat].index
+        add_list(f"Most Champions League goals by {adj} players since {season_label(FULL_FROM['CL'])}", f"{season_label(FULL_FROM['CL'])} to {season_label(LAST_SEASON)}", cl[cl.player_id.isin(ids)], "goals", "goals", d=2)
+
+    # Transfer fees (Transfermarkt figures, euros)
+    th = pd.read_csv(a.transfers)
+    th = th[(th.transfer_fee > 0) & th.player_id.isin(prof.index)].copy()
+    th["fee_m"] = (th.transfer_fee / 1e6).round(1)
+
+    def add_fee_list(title, sub, df, d):
+        g = df.sort_values("fee_m", ascending=False).drop_duplicates("player_id")
+        if len(g) < 11 or g.fee_m.iloc[9] == g.fee_m.iloc[10]:
+            return
+        rows, rank, prev = [], 0, None
+        for i, r in enumerate(g.head(10).itertuples()):
+            if r.fee_m != prev:
+                rank, prev = i + 1, r.fee_m
+            v = r.fee_m
+            rows.append({"id": int(r.player_id), "rank": rank, "value": int(v) if v == int(v) else v})
+            answer_ids.add(int(r.player_id))
+        top10.append({"title": title, "sub": sub, "unit": "€ million", "kind": "fee", "d": d, "answers": rows})
+
+    add_fee_list("Most expensive transfers ever", "Biggest fee per player, Transfermarkt figures up to summer 2025", th, 1)
+    BUYERS = {"Real Madrid": "Real Madrid", "Barcelona": "Barcelona", "Man Utd": "Manchester United", "Chelsea": "Chelsea",
+              "Man City": "Manchester City", "Liverpool": "Liverpool", "Arsenal": "Arsenal", "Paris SG": "Paris Saint-Germain",
+              "Bayern Munich": "Bayern Munich", "Juventus": "Juventus", "Tottenham": "Tottenham", "Atlético Madrid": "Atlético Madrid"}
+    for short, full in BUYERS.items():
+        add_fee_list(f"{full}'s most expensive signings", "Transfermarkt fee figures up to summer 2025", th[th.to_team_name == short], 2)
+        add_fee_list(f"{full}'s biggest sales", "Transfermarkt fee figures up to summer 2025", th[th.from_team_name == short], 3)
 
     # Hand-checked all-time lists (players missing from the dataset get negative ids)
     manual_players = []
@@ -283,6 +331,31 @@ def main():
     ).to_dict()
     leagues_of = rows.groupby("player_id").competition_id.agg(lambda s: sorted(set(s))).to_dict()
 
+    # Career totals in the big five leagues (1995/96 to 2024/25)
+    t5 = perf[perf.competition_id.isin(LEAGUES) & (perf.year >= 1995)]
+    g5 = t5.groupby("player_id").goals.sum().to_dict()
+    a5 = t5.groupby("player_id").nb_on_pitch.sum().to_dict()
+
+    # Full senior career paths from transfer history (for Career Path, Who Am I and player profiles)
+    import re as _re
+    junk = _re.compile(r"(U\d\d|U-\d\d|Sub-\d\d|Yth|Youth|Juniors|Jun\.|Academy| II$| B$| C$| Res\.|Reserves|Without Club|Retired|Career break|Unknown|Ban)", _re.I)
+    th_all = pd.read_csv(a.transfers, usecols=["player_id", "transfer_date", "to_team_name", "transfer_type"])
+    th_all = th_all[th_all.player_id.isin(keep) & (th_all.transfer_type != "Return from loan")]
+    th_all = th_all[~th_all.to_team_name.astype(str).str.contains(junk)]
+    th_all = th_all.sort_values(["player_id", "transfer_date"])
+    careers = {}
+    for pid, grp in th_all.groupby("player_id"):
+        path = []
+        for r in grp.itertuples():
+            y = int(str(r.transfer_date)[:4]) if str(r.transfer_date)[:4].isdigit() else None
+            name = " ".join(str(r.to_team_name).split())
+            loan = r.transfer_type == "Loan"
+            if path and path[-1][0] == name:
+                continue
+            path.append([name, y, 1 if loan else 0])
+        if path:
+            careers[int(pid)] = path
+
     used_clubs = set()
     players = []
     for pid in sorted(keep, key=lambda i: -fame.get(i, 0)):
@@ -308,7 +381,11 @@ def main():
             "cl": [[t, s[0], s[1]] for t, s in sorted(span.items(), key=lambda kv: kv[1][0])],
             "lg": leagues_of.get(pid, []),
             "fm": int(fame.get(pid, 0)),
+            "g5": int(g5.get(pid, 0)),
+            "a5": int(a5.get(pid, 0)),
         })
+        if fame.get(pid, 0) >= 200 and int(pid) in careers:
+            players[-1]["car"] = careers[int(pid)]
     players.extend(manual_players)
     for p in players:
         if p.get("f", 0) is None:
@@ -317,7 +394,7 @@ def main():
     clubs = {int(t): club_names[t] for t in used_clubs}
 
     # Hot & Cold secrets: famous players from the last 30 years with data for most of their career
-    cand = [p for p in players if p["fm"] >= 650 and p["by"] and p["by"] >= 1970 and p["cl"]]
+    cand = [p for p in players if p["fm"] >= 400 and p["by"] and p["by"] >= 1970 and p["cl"]]
     secrets = [p["id"] for p in cand]
     rnd = random.Random(2026)
     rnd.shuffle(secrets)
@@ -331,8 +408,81 @@ def main():
         return t["title"].split(":")[0].startswith(famous) or any(f in t["title"].split(":")[0] for f in famous)
     order10 = [i for i, t in enumerate(top10) if core(t)]
     rnd.shuffle(order10)
-    orderLU = list(range(len(lineups)))
+    # Hand-checked line-ups of older finals
+    ml = json.load(open(os.path.join(os.path.dirname(__file__), "manual_lineups.json")))
+    ROLE = {"GK": "Goalkeeper", "DF": "Defender", "MF": "Midfielder", "FW": "Forward"}
+    for L in ml["lineups"]:
+        groups = defaultdict(list)
+        for role, name, num in L["xi"]:
+            groups[role].append((name, num))
+        rows = {"GK": [8], "DF": [24], "MF": [50], "FW": [80]}
+        if len(groups["MF"]) >= 5:
+            rows["MF"] = [42, 58]
+        if len(groups["FW"]) >= 3:
+            rows["FW"] = [80]
+        xi = []
+        for role in ("GK", "DF", "MF", "FW"):
+            items = groups[role]
+            ys = rows[role]
+            if len(ys) == 2:
+                parts = [items[:2], items[2:]]
+            else:
+                parts = [items]
+            for y, part in zip(ys, parts):
+                n = len(part)
+                for k, (name, num) in enumerate(part):
+                    x = 50 if n == 1 else 88 - k * (76 / (n - 1))
+                    if role == "DF" and n == 5:
+                        y2 = 30 if k in (0, 4) else 22
+                    else:
+                        y2 = y
+                    xi.append({"name": name, "full": name, "num": num, "country": L["country"], "pos": ROLE[role], "xy": [round(x), y2]})
+        lineups.append({"team": L["team"], "opponent": L["opponent"], "score": L["score"], "date": L["date"], "comp": L["comp"], "xi": xi, "src": "hand"})
+    lineups.sort(key=lambda l: l["date"])
+    for L in lineups:
+        c = L["comp"]
+        L["d"] = 1 if ("final" in c and "quarter" not in c and "semi" not in c) else 3 if c in ("Premier League", "Bundesliga") else 2
+    orderLU = [i for i, L in enumerate(lineups) if L["d"] <= 2]
     rnd.shuffle(orderLU)
+
+    # Grids: 3 rows x 3 columns of clubs (and nations); every square needs real answers
+    pool_players = [p for p in players if p["id"] > 0 and p["cl"]]
+    club_sets = defaultdict(set)
+    nat_sets = defaultdict(set)
+    for p in pool_players:
+        for c_, _, _ in p["cl"]:
+            club_sets[c_].add(p["id"])
+        nat_sets[p["nat"]].add(p["id"])
+    top_clubs = [c_ for c_, ids in sorted(club_sets.items(), key=lambda kv: -len(kv[1]))
+                 if any(c_ in set(perf[perf.competition_id == lg_].team_id) for lg_ in LEAGUES)][:36]
+    top_nats = ["France", "Spain", "Brazil", "Argentina", "England", "Germany", "Italy", "Netherlands", "Portugal", "Belgium"]
+
+    def cell(a_, b_):
+        sa = club_sets[a_[1]] if a_[0] == "c" else nat_sets[a_[1]]
+        sb = club_sets[b_[1]] if b_[0] == "c" else nat_sets[b_[1]]
+        return len(sa & sb)
+
+    grng = random.Random(77)
+    grids, seen = [], set()
+    tries_ = 0
+    while len(grids) < 300 and tries_ < 200000:
+        tries_ += 1
+        cl6 = grng.sample(top_clubs, 6 if grng.random() < .6 else 5)
+        rows_ = [["c", c_] for c_ in cl6[:3]]
+        cols_ = [["c", c_] for c_ in cl6[3:6]]
+        if len(cols_) < 3:
+            cols_.append(["n", grng.choice(top_nats)])
+        key = tuple(sorted(c_[1] for c_ in rows_ + cols_ if c_[0] == "c"))
+        if key in seen:
+            continue
+        counts = [cell(r_, c_) for r_ in rows_ for c_ in cols_]
+        if min(counts) < 2:
+            continue
+        seen.add(key)
+        d_ = 1 if min(counts) >= 8 else 2 if min(counts) >= 4 else 3
+        grids.append({"r": rows_, "c": cols_, "d": d_, "n": counts})
+    grid_clubs = {c_[1] for g in grids for c_ in g["r"] + g["c"] if c_[0] == "c"}
+    used_clubs |= grid_clubs
 
     def dump(name, obj):
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
@@ -342,7 +492,13 @@ def main():
     dump("players.json", {"players": players, "clubs": clubs})
     dump("top10.json", {"lists": top10, "order": order10})
     dump("lineups.json", {"lineups": lineups, "order": orderLU})
+    clubs = {int(t): club_names[t] for t in used_clubs}
     dump("hotcold.json", {"secrets": secrets})
+    gorder = [i for i, g in enumerate(grids) if g["d"] <= 2]
+    rnd.shuffle(gorder)
+    dump("grids.json", {"grids": grids, "order": gorder})
+    dump("players.json", {"players": players, "clubs": clubs})
+    print(len(grids), "grids", sum(1 for p in players if "car" in p), "careers")
     print(len(players), "players,", len(top10), "top-10 lists,", len(lineups), "line-ups,", len(secrets), "secrets")
 
 

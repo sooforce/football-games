@@ -1,0 +1,655 @@
+{
+ "_sources": "Starting XIs checked against 11v11.com match reports, the DFB Datencenter (Euro 1996) and Wikipedia. Shirt numbers only where a source confirmed them (Portugal 2016).",
+ "lineups": [
+  {
+   "team": "Germany",
+   "opponent": "Czech Republic",
+   "date": "1996-06-30",
+   "comp": "Euro 1996 final",
+   "score": "Germany 2–1 Czech Republic (golden goal)",
+   "country": "Germany",
+   "xi": [
+    [
+     "GK",
+     "Andreas Köpke",
+     null
+    ],
+    [
+     "DF",
+     "Markus Babbel",
+     null
+    ],
+    [
+     "DF",
+     "Matthias Sammer",
+     null
+    ],
+    [
+     "DF",
+     "Thomas Helmer",
+     null
+    ],
+    [
+     "MF",
+     "Thomas Strunz",
+     null
+    ],
+    [
+     "MF",
+     "Dieter Eilts",
+     null
+    ],
+    [
+     "MF",
+     "Thomas Häßler",
+     null
+    ],
+    [
+     "MF",
+     "Mehmet Scholl",
+     null
+    ],
+    [
+     "MF",
+     "Christian Ziege",
+     null
+    ],
+    [
+     "FW",
+     "Jürgen Klinsmann",
+     null
+    ],
+    [
+     "FW",
+     "Stefan Kuntz",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "Czech Republic",
+   "opponent": "Germany",
+   "date": "1996-06-30",
+   "comp": "Euro 1996 final",
+   "score": "Germany 2–1 Czech Republic (golden goal)",
+   "country": "Czech Republic",
+   "xi": [
+    [
+     "GK",
+     "Petr Kouba",
+     null
+    ],
+    [
+     "DF",
+     "Michal Horňák",
+     null
+    ],
+    [
+     "DF",
+     "Miroslav Kadlec",
+     null
+    ],
+    [
+     "DF",
+     "Karel Rada",
+     null
+    ],
+    [
+     "DF",
+     "Jan Suchopárek",
+     null
+    ],
+    [
+     "MF",
+     "Radek Bejbl",
+     null
+    ],
+    [
+     "MF",
+     "Jiří Němec",
+     null
+    ],
+    [
+     "MF",
+     "Pavel Nedvěd",
+     null
+    ],
+    [
+     "MF",
+     "Patrik Berger",
+     null
+    ],
+    [
+     "MF",
+     "Karel Poborský",
+     null
+    ],
+    [
+     "FW",
+     "Pavel Kuka",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "France",
+   "opponent": "Brazil",
+   "date": "1998-07-12",
+   "comp": "World Cup 1998 final",
+   "score": "Brazil 0–3 France",
+   "country": "France",
+   "xi": [
+    [
+     "GK",
+     "Fabien Barthez",
+     null
+    ],
+    [
+     "DF",
+     "Lilian Thuram",
+     null
+    ],
+    [
+     "DF",
+     "Frank Leboeuf",
+     null
+    ],
+    [
+     "DF",
+     "Marcel Desailly",
+     null
+    ],
+    [
+     "DF",
+     "Bixente Lizarazu",
+     null
+    ],
+    [
+     "MF",
+     "Christian Karembeu",
+     null
+    ],
+    [
+     "MF",
+     "Didier Deschamps",
+     null
+    ],
+    [
+     "MF",
+     "Emmanuel Petit",
+     null
+    ],
+    [
+     "MF",
+     "Zinédine Zidane",
+     null
+    ],
+    [
+     "MF",
+     "Youri Djorkaeff",
+     null
+    ],
+    [
+     "FW",
+     "Stéphane Guivarc'h",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "Brazil",
+   "opponent": "France",
+   "date": "1998-07-12",
+   "comp": "World Cup 1998 final",
+   "score": "Brazil 0–3 France",
+   "country": "Brazil",
+   "xi": [
+    [
+     "GK",
+     "Taffarel",
+     null
+    ],
+    [
+     "DF",
+     "Cafu",
+     null
+    ],
+    [
+     "DF",
+     "Aldair",
+     null
+    ],
+    [
+     "DF",
+     "Júnior Baiano",
+     null
+    ],
+    [
+     "DF",
+     "Roberto Carlos",
+     null
+    ],
+    [
+     "MF",
+     "César Sampaio",
+     null
+    ],
+    [
+     "MF",
+     "Dunga",
+     null
+    ],
+    [
+     "MF",
+     "Leonardo",
+     null
+    ],
+    [
+     "FW",
+     "Rivaldo",
+     null
+    ],
+    [
+     "FW",
+     "Bebeto",
+     null
+    ],
+    [
+     "FW",
+     "Ronaldo",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "France",
+   "opponent": "Italy",
+   "date": "2000-07-02",
+   "comp": "Euro 2000 final",
+   "score": "France 2–1 Italy (golden goal)",
+   "country": "France",
+   "xi": [
+    [
+     "GK",
+     "Fabien Barthez",
+     null
+    ],
+    [
+     "DF",
+     "Lilian Thuram",
+     null
+    ],
+    [
+     "DF",
+     "Marcel Desailly",
+     null
+    ],
+    [
+     "DF",
+     "Laurent Blanc",
+     null
+    ],
+    [
+     "DF",
+     "Bixente Lizarazu",
+     null
+    ],
+    [
+     "MF",
+     "Didier Deschamps",
+     null
+    ],
+    [
+     "MF",
+     "Patrick Vieira",
+     null
+    ],
+    [
+     "MF",
+     "Youri Djorkaeff",
+     null
+    ],
+    [
+     "MF",
+     "Zinédine Zidane",
+     null
+    ],
+    [
+     "FW",
+     "Thierry Henry",
+     null
+    ],
+    [
+     "FW",
+     "Christophe Dugarry",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "Italy",
+   "opponent": "France",
+   "date": "2000-07-02",
+   "comp": "Euro 2000 final",
+   "score": "France 2–1 Italy (golden goal)",
+   "country": "Italy",
+   "xi": [
+    [
+     "GK",
+     "Francesco Toldo",
+     null
+    ],
+    [
+     "DF",
+     "Fabio Cannavaro",
+     null
+    ],
+    [
+     "DF",
+     "Alessandro Nesta",
+     null
+    ],
+    [
+     "DF",
+     "Mark Iuliano",
+     null
+    ],
+    [
+     "MF",
+     "Gianluca Pessotto",
+     null
+    ],
+    [
+     "MF",
+     "Luigi Di Biagio",
+     null
+    ],
+    [
+     "MF",
+     "Demetrio Albertini",
+     null
+    ],
+    [
+     "MF",
+     "Paolo Maldini",
+     null
+    ],
+    [
+     "MF",
+     "Stefano Fiore",
+     null
+    ],
+    [
+     "FW",
+     "Francesco Totti",
+     null
+    ],
+    [
+     "FW",
+     "Marco Delvecchio",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "Italy",
+   "opponent": "France",
+   "date": "2006-07-09",
+   "comp": "World Cup 2006 final",
+   "score": "Italy 1–1 France (Italy won 5–3 on penalties)",
+   "country": "Italy",
+   "xi": [
+    [
+     "GK",
+     "Gianluigi Buffon",
+     null
+    ],
+    [
+     "DF",
+     "Gianluca Zambrotta",
+     null
+    ],
+    [
+     "DF",
+     "Fabio Cannavaro",
+     null
+    ],
+    [
+     "DF",
+     "Marco Materazzi",
+     null
+    ],
+    [
+     "DF",
+     "Fabio Grosso",
+     null
+    ],
+    [
+     "MF",
+     "Mauro Camoranesi",
+     null
+    ],
+    [
+     "MF",
+     "Gennaro Gattuso",
+     null
+    ],
+    [
+     "MF",
+     "Andrea Pirlo",
+     null
+    ],
+    [
+     "MF",
+     "Simone Perrotta",
+     null
+    ],
+    [
+     "FW",
+     "Francesco Totti",
+     null
+    ],
+    [
+     "FW",
+     "Luca Toni",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "France",
+   "opponent": "Italy",
+   "date": "2006-07-09",
+   "comp": "World Cup 2006 final",
+   "score": "Italy 1–1 France (Italy won 5–3 on penalties)",
+   "country": "France",
+   "xi": [
+    [
+     "GK",
+     "Fabien Barthez",
+     null
+    ],
+    [
+     "DF",
+     "Willy Sagnol",
+     null
+    ],
+    [
+     "DF",
+     "Lilian Thuram",
+     null
+    ],
+    [
+     "DF",
+     "William Gallas",
+     null
+    ],
+    [
+     "DF",
+     "Éric Abidal",
+     null
+    ],
+    [
+     "MF",
+     "Claude Makélélé",
+     null
+    ],
+    [
+     "MF",
+     "Patrick Vieira",
+     null
+    ],
+    [
+     "MF",
+     "Franck Ribéry",
+     null
+    ],
+    [
+     "MF",
+     "Zinédine Zidane",
+     null
+    ],
+    [
+     "MF",
+     "Florent Malouda",
+     null
+    ],
+    [
+     "FW",
+     "Thierry Henry",
+     null
+    ]
+   ]
+  },
+  {
+   "team": "Portugal",
+   "opponent": "France",
+   "date": "2016-07-10",
+   "comp": "Euro 2016 final",
+   "score": "Portugal 1–0 France (after extra time)",
+   "country": "Portugal",
+   "xi": [
+    [
+     "GK",
+     "Rui Patrício",
+     1
+    ],
+    [
+     "DF",
+     "Cédric Soares",
+     21
+    ],
+    [
+     "DF",
+     "Pepe",
+     3
+    ],
+    [
+     "DF",
+     "José Fonte",
+     4
+    ],
+    [
+     "DF",
+     "Raphaël Guerreiro",
+     5
+    ],
+    [
+     "MF",
+     "William Carvalho",
+     14
+    ],
+    [
+     "MF",
+     "Renato Sanches",
+     16
+    ],
+    [
+     "MF",
+     "Adrien Silva",
+     23
+    ],
+    [
+     "MF",
+     "João Mário",
+     10
+    ],
+    [
+     "FW",
+     "Nani",
+     17
+    ],
+    [
+     "FW",
+     "Cristiano Ronaldo",
+     7
+    ]
+   ]
+  },
+  {
+   "team": "France",
+   "opponent": "Portugal",
+   "date": "2016-07-10",
+   "comp": "Euro 2016 final",
+   "score": "Portugal 1–0 France (after extra time)",
+   "country": "France",
+   "xi": [
+    [
+     "GK",
+     "Hugo Lloris",
+     null
+    ],
+    [
+     "DF",
+     "Bakary Sagna",
+     null
+    ],
+    [
+     "DF",
+     "Laurent Koscielny",
+     null
+    ],
+    [
+     "DF",
+     "Samuel Umtiti",
+     null
+    ],
+    [
+     "DF",
+     "Patrice Evra",
+     null
+    ],
+    [
+     "MF",
+     "Moussa Sissoko",
+     null
+    ],
+    [
+     "MF",
+     "Paul Pogba",
+     null
+    ],
+    [
+     "MF",
+     "Blaise Matuidi",
+     null
+    ],
+    [
+     "MF",
+     "Dimitri Payet",
+     null
+    ],
+    [
+     "FW",
+     "Antoine Griezmann",
+     null
+    ],
+    [
+     "FW",
+     "Olivier Giroud",
+     null
+    ]
+   ]
+  }
+ ]
+}

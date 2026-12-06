@@ -1,0 +1,7 @@
+// Public settings for the online features (leaderboards, head-to-head).
+// The publishable key is meant to be public: the database rules (see supabase.sql) only let players
+// add scores and read boards, never change or delete anything.
+window.FB_CONFIG = {
+  supabaseUrl: "https://piyarjqbrukeammeonya.supabase.co",
+  supabaseKey: "sb_publishable_7HD5bx7ZJ749F9f5pNPtZw_1kgHwr5a",
+};

@@ -1,9 +1,13 @@
 package com.sooforce.footballbrain
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.Base64
 import android.webkit.JavascriptInterface
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -11,11 +15,17 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.webkit.WebViewAssetLoader
+import java.io.File
 
-/** Shows the bundled web game full screen. */
+/** Shows the bundled web game full screen and adds native extras: sharing, image sharing, reminders. */
 class MainActivity : ComponentActivity() {
     private lateinit var web: WebView
+
+    private val askNotify = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -38,7 +48,11 @@ class MainActivity : ComponentActivity() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (url.host == "appassets.androidplatform.net") return false
-                // Links to data sources open in the browser.
+                // Challenge and head-to-head links to the website open inside the app.
+                if (url.host == "sooforce.github.io" && url.path?.startsWith("/football-games") == true) {
+                    view.loadUrl("https://appassets.androidplatform.net/assets/index.html" + (url.fragment?.let { "#$it" } ?: ""))
+                    return true
+                }
                 runCatching { startActivity(Intent(Intent.ACTION_VIEW, url)) }
                 return true
             }
@@ -46,13 +60,24 @@ class MainActivity : ComponentActivity() {
         setContentView(web)
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
-        else web.loadUrl("https://appassets.androidplatform.net/assets/index.html")
+        else web.loadUrl(startUrl(intent))
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (web.canGoBack()) web.goBack() else finish()
             }
         })
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        web.loadUrl(startUrl(intent))
+    }
+
+    /** Opens a shared link (challenge or room) on the right screen, otherwise the home screen. */
+    private fun startUrl(intent: Intent?): String {
+        val frag = intent?.data?.fragment
+        return "https://appassets.androidplatform.net/assets/index.html" + (frag?.let { "#$it" } ?: "")
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -64,7 +89,34 @@ class MainActivity : ComponentActivity() {
         @JavascriptInterface
         fun share(text: String) {
             val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
-            runOnUiThread { startActivity(Intent.createChooser(send, "Share your result")) }
+            runOnUiThread { startActivity(Intent.createChooser(send, "Share")) }
+        }
+
+        @JavascriptInterface
+        fun shareImage(base64Png: String, title: String) {
+            runCatching {
+                val dir = File(cacheDir, "shared").apply { mkdirs() }
+                val file = File(dir, "football-brain-result.png")
+                file.writeBytes(Base64.decode(base64Png, Base64.DEFAULT))
+                val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
+                val send = Intent(Intent.ACTION_SEND)
+                    .setType("image/png")
+                    .putExtra(Intent.EXTRA_STREAM, uri)
+                    .putExtra(Intent.EXTRA_TEXT, "Football Brain: https://sooforce.github.io/football-games/")
+                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                runOnUiThread { startActivity(Intent.createChooser(send, title)) }
+            }
+        }
+
+        @JavascriptInterface
+        fun setReminder(enabled: Boolean, hour: Int, minute: Int) {
+            runOnUiThread {
+                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                Reminder.save(this@MainActivity, enabled, hour, minute)
+                Reminder.schedule(this@MainActivity)
+            }
         }
 
         @JavascriptInterface
