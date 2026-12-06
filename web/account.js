@@ -164,7 +164,8 @@ const ACCOUNT = (function () {
         } catch (err) {
           btn.disabled = false;
           const m = String(err.message || "");
-          toast(/rate|seconds|security/i.test(m) ? "Please wait a minute before asking for another code." :
+          toast(/email rate limit/i.test(m) ? "Too many sign-in emails were sent in the last hour. Please try again later." :
+            /rate|seconds|security/i.test(m) ? "Please wait a minute before asking for another code." :
             step === "code" ? "That code didn't work. Check it or ask for a new one." : "Couldn't send the code. Check the email and your connection.", "bad", 3000);
         }
       };
