@@ -53,7 +53,10 @@ const ACCOUNT = (function () {
     return txt ? JSON.parse(txt) : null;
   }
 
-  const sendCode = (email) => auth("otp", { email, create_user: true });
+  const sendCode = (email) => {
+    try { localStorage.setItem("football-legacy:return", location.hash || "#/profile"); } catch (e) { /* ignore */ }
+    return auth("otp", { email, create_user: true });
+  };
   async function verify(email, code) {
     let j;
     try { j = await auth("verify", { type: "email", email, token: code }); }
@@ -180,7 +183,27 @@ const ACCOUNT = (function () {
     return el;
   }
 
-  return { enabled, api, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
+  /** Handles a sign-in link from the email (Supabase sends the player back with the session in the address). */
+  async function fromLink() {
+    const hs = location.hash.replace(/^#\/?/, "");
+    if (!/(^|&)(access_token|error)=/.test(hs)) return false;
+    const q = new URLSearchParams(hs);
+    let back = "#/profile";
+    try { back = localStorage.getItem("football-legacy:return") || back; } catch (e) { /* ignore */ }
+    history.replaceState(null, "", location.pathname + back);
+    if (q.get("error")) { setTimeout(() => toast("That sign-in link has expired. Ask for a new code below.", "bad", 4000), 600); return true; }
+    try {
+      const r = await fetch(`${cfg.supabaseUrl}/auth/v1/user`, { headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${q.get("access_token")}` } });
+      const user = await r.json();
+      if (!r.ok) throw new Error("bad link");
+      keep({ access_token: q.get("access_token"), refresh_token: q.get("refresh_token"), expires_in: +q.get("expires_in") || 3600, user });
+      await pull();
+      setTimeout(() => toast("Signed in. Your progress is synced.", "good"), 600);
+    } catch (e) { setTimeout(() => toast("That sign-in link didn't work. Ask for a new code below.", "bad", 4000), 600); }
+    return true;
+  }
+
+  return { enabled, api, fromLink, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
 })();
 
 /* Push progress a moment after it changes. */

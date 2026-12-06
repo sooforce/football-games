@@ -761,6 +761,7 @@ function route() {
   route._ready = true;
 }
 function routeNow() {
+  if (/(^#\/?|&)(access_token|error)=/.test(location.hash)) { ACCOUNT.fromLink().then(() => routeNow()); return; }
   clearInterval(tickTimer);
   if (window.ONLINE) window.ONLINE.stopTimers();
   if (window._gameTimer) { clearInterval(window._gameTimer); window._gameTimer = null; }
@@ -841,6 +842,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#backBtn").onclick = () => (location.hash = "#/");
   window.addEventListener("hashchange", route);
   store.load();
+  await ACCOUNT.fromLink();
   updateCoins();
   watchConnection();
   try {
