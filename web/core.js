@@ -374,7 +374,7 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}"><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p></div>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p></div>`);
   $("[data-feedback]", el).onclick = () => openFeedback();
   return el;
 }
@@ -528,7 +528,13 @@ async function showCard(opts) {
     glow.addColorStop(0, "rgba(90,197,33,.30)"); glow.addColorStop(1, "rgba(90,197,33,0)");
     ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "rgba(90,197,33,.25)"; ctx.lineWidth = 3; ctx.strokeRect(36, 36, W - 72, H - 72);
-    if (logo) { const lw = 560, lh = lw * logo.height / logo.width; ctx.drawImage(logo, (W - lw) / 2, 90, lw, lh); }
+    if (logo) { const lw = 520, lh = lw * logo.height / logo.width; ctx.drawImage(logo, (W - lw) / 2, 74, lw, lh); }
+    wide(30, 700); ctx.textAlign = "center";
+    const m1 = "Know the game. ", m2 = "Own the Legacy.";
+    const w1 = ctx.measureText(m1).width, w2 = ctx.measureText(m2).width;
+    ctx.textAlign = "left";
+    ctx.fillStyle = "#f3f6f3"; ctx.fillText(m1, (W - w1 - w2) / 2, 272);
+    ctx.fillStyle = "#8fe33a"; ctx.fillText(m2, (W - w1 - w2) / 2 + w1, 272);
     ctx.fillStyle = accent; ctx.fillRect(90, 330, 8, 64);
     ctx.fillStyle = "#f3f6f3"; wide(54); ctx.fillText(g.title, 118, 382);
     ctx.fillStyle = "rgba(243,246,243,.6)"; normal(34);
@@ -596,6 +602,7 @@ function renderHome() {
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
   const theme = currentTheme();
   app.innerHTML = "";
+  app.append(h(`<p class="motto hero-motto">Know the game. <span>Own the Legacy.</span></p>`));
   const head = h(`<section class="matchday" aria-label="Matchday ${day}"><div class="num">${day}</div>
     <div><div class="word">Matchday</div><div class="date">${today}</div><div class="next">New puzzles in <span>${countdownText()}</span></div></div></section>`);
   app.append(head);

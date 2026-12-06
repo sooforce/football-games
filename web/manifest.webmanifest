@@ -1,7 +1,7 @@
 {
   "name": "Football Legacy",
   "short_name": "Football Legacy",
-  "description": "Daily football puzzles for real fans.",
+  "description": "Know the game. Own the Legacy. Daily football puzzles for real fans.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
