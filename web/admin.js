@@ -11,11 +11,22 @@ async function renderAdmin(tab = "reports") {
     return;
   }
   app.innerHTML = skeletonPage();
-  let isAdmin = false;
-  try { isAdmin = (await ACCOUNT.api("rpc/is_admin", { method: "POST", body: "{}" })) === true; } catch (e) { isAdmin = false; }
+  let st = null;
+  try { st = await ACCOUNT.api("rpc/admin_status", { method: "POST", body: "{}" }); } catch (e) { st = null; }
   if (!location.hash.startsWith("#/admin")) return; // the player moved on while we checked
-  if (!isAdmin) { location.replace("#/"); return; } // not an admin: behave like an unknown page
+  if (!st || st.admin !== true) { location.replace("#/"); return; } // not an admin: behave like an unknown page
   app.innerHTML = "";
+  if (st.ip_ok !== true) {
+    // Only the admin email ever sees this: the network it's using isn't approved.
+    const ips = [...new Set(st.ips || [])];
+    const sql = ips[0] ? `insert into public.admin_ips (ip, note) values ('${ips[0]}', 'my network');` : "";
+    const el = h(`<div><h1 class="page-title">Network not approved</h1><div class="statblock"><p class="note">Admin tools only open from approved IP addresses. This connection's address: <b>${esc(ips.join(", ") || "unknown")}</b>.</p>
+      ${sql ? `<p class="note">If this is your network, approve it in the Supabase SQL Editor:</p><pre class="admin-stack" style="color:var(--text)">${esc(sql)}</pre>` : ""}
+      <div class="actions left"><button class="btn quiet small"><span>Sign out</span></button></div></div></div>`);
+    $("button", el).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
+    app.append(el);
+    return;
+  }
   const head = h(`<div class="admin-head"><h1 class="page-title">Admin</h1><button class="btn quiet small"><span>Sign out</span></button></div>`);
   $("button", head).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
   app.append(head);

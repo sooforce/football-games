@@ -50,8 +50,9 @@ async def fake_db(route):
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
-    if "rpc/is_admin" in u:
-        return await route.fulfill(status=200, body="true" if IS_ADMIN["v"] else "false", headers={"content-type": "application/json"})
+    if "rpc/admin_status" in u:
+        body = {"admin": True, "ip_ok": True, "ips": ["203.0.113.9"]} if IS_ADMIN["v"] == True else {"admin": True, "ip_ok": False, "ips": ["198.51.100.7"]} if IS_ADMIN["v"] == "ip" else {"admin": False}
+        return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
     if req.method in ("POST", "DELETE"):
         return await route.fulfill(status=201, body="")
     body = []
@@ -169,6 +170,12 @@ async def main():
         await pg.wait_for_selector(".admin-item", timeout=5000)
         check(await pg.locator(".admin-item.flagged").count() == 1, "puzzle reported twice is flagged")
         await shot("admin")
+        IS_ADMIN["v"] = "ip"
+        await pg.goto(BASE + "#/")
+        await pg.goto(BASE + "#/admin")
+        await pg.wait_for_timeout(800)
+        check("198.51.100.7" in await pg.inner_text("#app") and await pg.locator(".admin-item").count() == 0, "admin on an unapproved network sees no admin data")
+        await shot("admin-network")
         IS_ADMIN["v"] = False
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")

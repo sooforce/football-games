@@ -164,3 +164,16 @@ create trigger limit_feedback before insert on public.feedback for each row exec
 drop trigger if exists limit_errors on public.errors;
 create trigger limit_errors before insert on public.errors for each row execute function public.limit_rows('30');
 insert into public.admins (email) values ('footballlegacy.app@gmail.com') on conflict do nothing;
+
+-- Admin network lock: admin data is only served to the admin email AND from approved IP addresses.
+delete from public.admins where lower(email) <> 'footballlegacy.app@gmail.com';
+create table if not exists public.admin_ips (ip cidr primary key, note text, created_at timestamptz not null default now());
+alter table public.admin_ips enable row level security;
+create or replace function public.client_ips() returns text[] language plpgsql stable set search_path = '' as $$ declare h json := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::json; begin return array_remove(array[nullif(trim(h ->> 'cf-connecting-ip'), ''), nullif(trim(h ->> 'x-real-ip'), ''), nullif(trim(split_part(h ->> 'x-forwarded-for', ',', 1)), '')], null); end $$;
+create or replace function public.ip_allowed() returns boolean language plpgsql stable security definer set search_path = '' as $$ declare a text; ips text[] := public.client_ips(); begin if cardinality(ips) = 0 then return false; end if; foreach a in array ips loop begin if not exists (select 1 from public.admin_ips where a::inet <<= ip) then return false; end if; exception when others then return false; end; end loop; return true; end $$;
+create or replace function public.is_admin() returns boolean language sql stable security definer set search_path = '' as $$ select exists (select 1 from public.admins where lower(email) = lower(auth.jwt() ->> 'email')) and public.ip_allowed() $$;
+create or replace function public.admin_status() returns json language sql stable security definer set search_path = '' as $$ select case when exists (select 1 from public.admins where lower(email) = lower(auth.jwt() ->> 'email')) then json_build_object('admin', true, 'ip_ok', public.ip_allowed(), 'ips', public.client_ips()) else json_build_object('admin', false) end $$;
+revoke execute on function public.admin_status() from public, anon;
+grant execute on function public.admin_status() to authenticated;
+revoke execute on function public.client_ips() from public, anon;
+revoke execute on function public.ip_allowed() from public, anon;
