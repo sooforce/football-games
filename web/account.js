@@ -166,7 +166,7 @@ const ACCOUNT = (function () {
           const m = String(err.message || "");
           toast(/email rate limit/i.test(m) ? "Too many sign-in emails were sent in the last hour. Please try again later." :
             /rate|seconds|security/i.test(m) ? "Please wait a minute before asking for another code." :
-            step === "code" ? "That code didn't work. Check it or ask for a new one." : "Couldn't send the code. Check the email and your connection.", "bad", 3000);
+            step === "code" ? "That code didn't work. Check it or ask for a new one." : `Couldn't send the code. ${m && m !== "Failed to fetch" ? `(${m})` : "Check your connection."}`, "bad", 6000);
         }
       };
       el.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
