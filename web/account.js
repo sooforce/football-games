@@ -55,7 +55,8 @@ const ACCOUNT = (function () {
 
   const sendCode = (email) => {
     try { localStorage.setItem("football-legacy:return", location.hash || "#/profile"); } catch (e) { /* ignore */ }
-    return auth("otp", { email, create_user: true });
+    const back = location.protocol === "https:" ? `?redirect_to=${encodeURIComponent(location.origin + location.pathname)}` : "";
+    return auth(`otp${back}`, { email, create_user: true });
   };
   async function verify(email, code) {
     let j;
