@@ -4,4 +4,5 @@
 window.FB_CONFIG = {
   supabaseUrl: "https://piyarjqbrukeammeonya.supabase.co",
   supabaseKey: "sb_publishable_7HD5bx7ZJ749F9f5pNPtZw_1kgHwr5a",
+  contactEmail: "footballlegacy.app@gmail.com",
 };

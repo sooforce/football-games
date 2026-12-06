@@ -163,3 +163,4 @@ drop trigger if exists limit_feedback on public.feedback;
 create trigger limit_feedback before insert on public.feedback for each row execute function public.limit_rows('10');
 drop trigger if exists limit_errors on public.errors;
 create trigger limit_errors before insert on public.errors for each row execute function public.limit_rows('30');
+insert into public.admins (email) values ('footballlegacy.app@gmail.com') on conflict do nothing;
