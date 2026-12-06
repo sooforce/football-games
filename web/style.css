@@ -423,3 +423,17 @@ main { max-width: 600px; margin: 0 auto; padding: 8px 16px 40px; }
 .joinform input { flex: 1; text-transform: uppercase; letter-spacing: 6px; font-family: var(--display); font-weight: 800; font-size: 24px; background: var(--surface); }
 .board .who { flex-direction: row; }
 .board .who .small { margin-left: 6px; font-weight: 400; }
+
+/* usage dashboard */
+.ubars { display: grid; grid-template-columns: repeat(30, 1fr); gap: 2px; align-items: end; height: 140px;
+  border-bottom: 1px solid var(--rule); }
+.ubar { height: 100%; border: 0; padding: 0; background: none; display: flex; align-items: flex-end; }
+.ubar i { display: block; width: 100%; height: max(2px, calc(var(--v) * 100%)); background: var(--pitch); border-radius: 4px 4px 0 0; }
+.ubar:hover i, .ubar:focus-visible i { background: var(--ink); }
+.uaxis { display: flex; justify-content: space-between; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.utip { min-height: 20px; font-size: 14px; font-weight: 600; margin-top: 6px; }
+.utable { width: 100%; border-collapse: collapse; font-size: 15px; }
+.utable th { text-align: right; font-weight: 600; color: var(--ink-2); font-size: 13px; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+.utable td { text-align: right; padding: 10px 4px; border-bottom: 1px solid var(--rule); font-variant-numeric: tabular-nums; }
+.utable th:first-child, .utable td:first-child { text-align: left; }
+@media (prefers-color-scheme: dark) { .ubar i { background: #59d08a; } .ubar:hover i { background: var(--ink); } }

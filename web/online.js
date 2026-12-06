@@ -183,6 +183,87 @@
     } catch (e) { toast("Couldn't send your result to the room", "bad"); }
   }
 
+  /* ---------- anonymous usage counts ---------- */
+  const platform = () => (window.AndroidBridge ? "android" : "web");
+  const sentOpens = new Set();
+  function track(kind, game) {
+    if (!enabled) return;
+    if (kind === "start") {
+      if (sentOpens.has(game)) return; // one open per game per session
+      sentOpens.add(game);
+    }
+    fetch(`${cfg.supabaseUrl}/rest/v1/events`, {
+      method: "POST",
+      headers: { ...headers, Prefer: "return=minimal" },
+      body: JSON.stringify({ day: dayNumber(), kind, game: game || null, platform: platform(), device: device() }),
+      keepalive: true,
+    }).catch(() => {});
+  }
+  function trackVisit() {
+    const d = dayNumber();
+    if (store.data.lastVisit === d) return;
+    store.data.lastVisit = d;
+    store.save();
+    track("visit");
+  }
+
+  /* ---------- usage dashboard (private link: #/usage) ---------- */
+  async function renderUsage() {
+    app.innerHTML = "";
+    app.append(h(`<h1 class="page-title">How it's used</h1>`));
+    app.append(h(`<p class="note">Anonymous counts from the website and the Android app. A player is one device; nothing personal is stored.</p>`));
+    const body = h(`<div><div class="loading">Loading…</div></div>`);
+    app.append(body);
+    app.append(footer());
+    const today = dayNumber();
+    try {
+      const [daily, games] = await Promise.all([
+        api(`usage_daily?select=*&day=gte.${today - 29}&order=day.asc`),
+        api(`usage_games?select=*&day=gte.${today - 6}`),
+      ]);
+      body.innerHTML = "";
+      const byDay = new Map((daily || []).map((r) => [r.day, r]));
+      const t = byDay.get(today) || { visitors: 0, app_visitors: 0, opens: 0, finishes: 0 };
+      const last7 = (daily || []).filter((r) => r.day > today - 7);
+      const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
+      body.append(h(`<section class="statblock"><h2>Today, matchday ${today}</h2><div class="statgrid">
+        <div><b>${t.visitors}</b><span>Players</span></div><div><b>${t.app_visitors}</b><span>On the app</span></div>
+        <div><b>${t.opens}</b><span>Games opened</span></div><div><b>${t.finishes}</b><span>Games finished</span></div></div></section>`));
+      body.append(h(`<section class="statblock"><h2>Last 7 days</h2><div class="statgrid">
+        <div><b>${sum(last7, "visitors")}</b><span>Player-days</span></div><div><b>${sum(last7, "app_visitors")}</b><span>On the app</span></div>
+        <div><b>${sum(last7, "opens")}</b><span>Games opened</span></div><div><b>${sum(last7, "finishes")}</b><span>Games finished</span></div></div></section>`));
+
+      // Players per day, last 30 days: one series, so one colour and no legend.
+      const days = [];
+      for (let d = Math.max(1, today - 29); d <= today; d++) days.push({ d, v: (byDay.get(d) || {}).visitors || 0 });
+      const max = Math.max(1, ...days.map((x) => x.v));
+      const chart = h(`<section class="statblock"><h2>Players per day</h2><p class="note" style="margin:-6px 0 10px">Up to the last 30 days. Tap a bar for the number.</p>
+        <div class="ubars" style="grid-template-columns:repeat(${days.length},1fr)" role="img" aria-label="Players per day for the last 30 days, highest ${max}">
+          ${days.map((x) => `<button class="ubar" style="--v:${x.v / max}" title="Matchday ${x.d}: ${x.v} ${x.v === 1 ? "player" : "players"}" aria-label="Matchday ${x.d}: ${x.v} players"><i></i></button>`).join("")}
+        </div><div class="uaxis"><span>Matchday ${Math.max(1, today - 29)}</span><span>${max} max</span><span>Today</span></div><div class="utip" aria-live="polite"></div></section>`);
+      const tip = $(".utip", chart);
+      chart.addEventListener("click", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+      chart.addEventListener("mouseover", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+      body.append(chart);
+
+      // Games, last 7 days, as a table (a few numbers per game read best as rows).
+      const agg = new Map();
+      for (const r of games || []) {
+        const a = agg.get(r.game) || { opens: 0, finishes: 0, players: 0 };
+        a.opens += r.opens; a.finishes += r.finishes; a.players += r.players;
+        agg.set(r.game, a);
+      }
+      const rows = [...agg.entries()].filter(([g]) => GAMES[g]).sort((a, b) => b[1].players - a[1].players);
+      body.append(h(`<section class="statblock"><h2>Games, last 7 days</h2>
+        <table class="utable"><thead><tr><th>Game</th><th>Players</th><th>Opened</th><th>Finished</th></tr></thead><tbody>
+        ${rows.length ? rows.map(([g, a]) => `<tr><td>${esc(GAMES[g].title)}</td><td>${a.players}</td><td>${a.opens}</td><td>${a.finishes}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">No plays yet.</td></tr>`}
+        </tbody></table><p class="note">Players are added up day by day. Opened counts once per game per visit; finished counts every completed puzzle, practice included, and every Higher or Lower run.</p></section>`));
+    } catch (e) {
+      body.innerHTML = "";
+      body.append(offline("If you've only just added usage tracking, run the new part of supabase.sql in Supabase first."));
+    }
+  }
+
   function render(page, parts) {
     clearInterval(poll);
     if (!enabled) {
@@ -190,11 +271,12 @@
       app.append(h(`<div class="statblock"><h2>Online features are off</h2><p class="note">This copy of the game has no online database set up.</p></div>`));
       return;
     }
-    if (page === "leaderboard") renderBoard("today");
+    if (page === "usage") renderUsage();
+    else if (page === "leaderboard") renderBoard("today");
     else if (parts[1] && /^[A-Za-z]{4}$/.test(parts[1])) renderRoom(parts[1].toUpperCase());
     else renderLobby();
   }
 
-  window.ONLINE = { enabled, submit, render, roomResult, flush };
+  window.ONLINE = { enabled, submit, render, roomResult, flush, track, trackVisit };
   window.addEventListener("online", flush);
 })();

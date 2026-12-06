@@ -67,3 +67,12 @@ from public.best_scores
 group by day, device;
 
 grant select on public.best_scores, public.daily_board to anon, authenticated;
+
+-- Usage counts (anonymous): visits, games opened, games finished. No names, IPs or locations.
+create table if not exists public.events (id bigint generated always as identity primary key, created_at timestamptz not null default now(), day int not null, kind text not null check (kind in ('visit','start','finish')), game text, platform text, device text not null);
+alter table public.events enable row level security;
+create policy "add events" on public.events for insert to anon, authenticated with check (true);
+grant insert on public.events to anon, authenticated;
+create or replace view public.usage_daily as select day, count(distinct device) filter (where kind = 'visit') as visitors, count(distinct device) filter (where kind = 'visit' and platform = 'android') as app_visitors, count(*) filter (where kind = 'start') as opens, count(*) filter (where kind = 'finish') as finishes from public.events group by day;
+create or replace view public.usage_games as select day, game, count(*) filter (where kind = 'start') as opens, count(*) filter (where kind = 'finish') as finishes, count(distinct device) as players from public.events where game is not null group by day, game;
+grant select on public.usage_daily, public.usage_games to anon, authenticated;

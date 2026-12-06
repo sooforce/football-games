@@ -286,7 +286,7 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  return h(`<p class="foot">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation.</p>`);
+  return h(`<p class="foot">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p>`);
 }
 function sheet(html, onClose) {
   const modal = $("#modal");
@@ -360,10 +360,11 @@ function finishDaily(game, day, won, pts) {
   if (st.streak >= 7) award("streak7");
   if (st.streak >= 30) award("streak30");
   if (DAILY_GAMES.every((g) => (store.daily(g, day) || {}).done)) award("full_card");
-  if (window.ONLINE) window.ONLINE.submit(game, day, pts, won);
+  if (window.ONLINE) { window.ONLINE.submit(game, day, pts, won); window.ONLINE.track("finish", game); }
 }
 /** Practice results only count for head-to-head rooms. */
 function finishPractice(game, pts) {
+  if (window.ONLINE) window.ONLINE.track("finish", game);
   const c = PR[game] && PR[game].challenge;
   if (c && c.room && window.ONLINE) window.ONLINE.roomResult(c.room, pts);
 }
@@ -619,10 +620,13 @@ function route() {
   const mode = parts[1] === "practice" ? "practice" : "daily";
   $("#backBtn").hidden = page === "";
   window.scrollTo(0, 0);
-  if (GAMES[page]) GAMES[page].render(mode, parts);
+  if (GAMES[page]) {
+    GAMES[page].render(mode, parts);
+    if (window.ONLINE) window.ONLINE.track("start", page);
+  }
   else if (page === "stats") renderStats();
   else if (page === "badges") renderBadges();
-  else if ((page === "leaderboard" || page === "h2h") && window.ONLINE) window.ONLINE.render(page, parts);
+  else if ((page === "leaderboard" || page === "h2h" || page === "usage") && window.ONLINE) window.ONLINE.render(page, parts);
   else renderHome();
 }
 
@@ -636,6 +640,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   try {
     await loadData();
     route();
+    if (window.ONLINE) window.ONLINE.trackVisit();
   } catch (e) {
     app.innerHTML = `<div class="loading">The game data didn't load. Check your connection and reopen the app.</div>`;
     console.error(e);

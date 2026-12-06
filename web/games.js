@@ -707,7 +707,7 @@ GAMES.higherlower = {
           store.data.best.hlGames = (store.data.best.hlGames || 0) + 1;
           if (run.score > (store.data.best.hl || 0)) store.data.best.hl = run.score;
           store.save();
-          if (window.ONLINE) window.ONLINE.submit("higherlower", dayNumber(), Math.min(100, run.score * 5), run.score >= 10, run.score);
+          if (window.ONLINE) { window.ONLINE.submit("higherlower", dayNumber(), Math.min(100, run.score * 5), run.score >= 10, run.score); window.ONLINE.track("finish", "higherlower"); }
         }
         draw();
       }, ok ? 1100 : 1400);
