@@ -44,20 +44,25 @@
   <header class="topbar">
     <button class="icon-btn" id="backBtn" aria-label="Back to the home screen" hidden></button>
     <a href="#/" class="brand" aria-label="Football Legacy home"><img src="icons/wordmark.png" alt="Football Legacy" width="270" height="34"></a>
-    <a href="#/profile" class="coins" id="coinPill" aria-label="Your coins"><i></i><span>0</span></a>
+    <a href="#/profile" class="coins" id="coinPill" aria-label="Coins, open your profile"><i></i><span>0</span></a>
     <a href="#/profile" class="icon-btn" id="statsBtn" aria-label="Your profile"></a>
   </header>
   <main id="app">
     <div class="splash"><img src="icons/wordmark.png" alt=""><p class="motto">Know the game. <span>Own the Legacy.</span></p><div class="spin" aria-label="Loading"></div></div>
     <noscript><p>Football Legacy is a daily football quiz with games like Top 10, Line-Up, Hot &amp; Cold, Career Path and Grid. Turn on JavaScript to play.</p></noscript>
   </main>
-  <div id="toast" class="toast" hidden></div>
+  <div id="offline" class="offline" role="status" hidden>You're offline. Daily puzzles still work; scores send when you're back.</div>
+  <div id="updatebar" class="updatebar" role="status" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div id="modal" class="modal" hidden></div>
-  <script src="flags.js"></script>
-  <script src="config.js"></script>
-  <script src="core.js"></script>
-  <script src="games.js"></script>
-  <script src="games2.js"></script>
-  <script src="online.js"></script>
+  <script defer src="flags.js"></script>
+  <script defer src="config.js"></script>
+  <script defer src="core.js"></script>
+  <script defer src="games.js"></script>
+  <script defer src="games2.js"></script>
+  <script defer src="online.js"></script>
+  <script defer src="info.js"></script>
+  <script defer src="account.js"></script>
+  <script defer src="admin.js"></script>
 </body>
 </html>

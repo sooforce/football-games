@@ -1,0 +1,194 @@
+"""Plays every Football Legacy game in a real browser before a release.
+
+Serves web/ locally, fakes the online database, opens each game, makes moves, and
+checks the main pages. Fails (exit code 1) on any JavaScript error or missing screen.
+Run: pip install playwright && playwright install chromium && python tests/smoke.py
+"""
+import asyncio
+import functools
+import http.server
+import json
+import os
+import sys
+import threading
+from pathlib import Path
+
+from playwright.async_api import async_playwright
+
+WEB = Path(__file__).resolve().parent.parent / "web"
+PORT = 8799
+BASE = f"http://localhost:{PORT}/"
+SHOTS = os.environ.get("SHOTS")  # folder for screenshots, optional
+CHROME = os.environ.get("CHROME")  # use an installed Chrome instead of Playwright's
+
+failures = []
+
+
+def check(ok, what):
+    print(("  ok   " if ok else "  FAIL ") + what)
+    if not ok:
+        failures.append(what)
+
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+
+    handler = functools.partial(Quiet, directory=str(WEB))
+    srv = http.server.ThreadingHTTPServer(("localhost", PORT), handler)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+async def fake_db(route):
+    req = route.request
+    u = req.url
+    if "/auth/v1/otp" in u:
+        return await route.fulfill(status=200, body="{}", headers={"content-type": "application/json"})
+    if "/auth/v1/verify" in u:
+        body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
+        return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
+    if "rpc/is_admin" in u:
+        return await route.fulfill(status=200, body="true", headers={"content-type": "application/json"})
+    if req.method in ("POST", "DELETE"):
+        return await route.fulfill(status=201, body="")
+    body = []
+    if "leagues?code=eq" in u:
+        body = [{"code": "ABCDE", "name": "Office League", "owner": "x"}]
+    elif "league_members?code=eq" in u:
+        body = [{"device": "dev1", "nick": "Andreas"}, {"device": "dev2", "nick": "Marios"}]
+    elif "daily_board" in u:
+        body = [{"day": 6, "device": "dev1", "nick": "Andreas", "total": 420, "games": 6}]
+    elif "progress?select" in u:
+        body = [{"data": {"coins": 999, "badges": {"first_win": 3}, "device": "synced-device-1"}}]
+    elif "feedback?select" in u:
+        body = [{"id": 1, "created_at": "2026-12-06T10:00:00Z", "message": "Wrong answer", "page": "#/top10", "day": 6, "nick": "A", "platform": "web"},
+                {"id": 2, "created_at": "2026-12-06T11:00:00Z", "message": "Same here", "page": "#/top10", "day": 6, "nick": "B", "platform": "android"}]
+    await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
+
+
+async def main():
+    srv = serve()
+    async with async_playwright() as p:
+        browser = await p.chromium.launch(**({"executable_path": CHROME} if CHROME else {}))
+        ctx = await browser.new_context(viewport={"width": 390, "height": 844})
+        await ctx.route("**/*supabase.co/**", fake_db)
+        await ctx.route("**/api.github.com/**", lambda r: r.fulfill(status=404, body=""))
+        pg = await ctx.new_page()
+        errors = []
+        pg.on("pageerror", lambda e: errors.append(f"{pg.url}: {e}"))
+        pg.on("console", lambda m: errors.append(f"{pg.url}: {m.text}") if m.type == "error" and "Failed to load resource" not in m.text else None)
+
+        async def shot(name):
+            if SHOTS:
+                await pg.wait_for_timeout(300)
+                await pg.screenshot(path=f"{SHOTS}/{name}.png")
+
+        async def guess(name):
+            box = await pg.query_selector(".search input")
+            if not box:
+                return
+            await pg.fill(".search input", name)
+            await pg.wait_for_timeout(120)
+            await pg.keyboard.press("Enter")
+            await pg.wait_for_timeout(150)
+
+        print("Home")
+        await pg.goto(BASE + "#/")
+        await pg.wait_for_selector(".fixtures", timeout=15000)
+        check(await pg.locator(".fixture").count() >= 9, "home lists the daily games")
+        await shot("home")
+
+        print("Tutorial")
+        await pg.goto(BASE + "#/top10")
+        check(await pg.wait_for_selector(".howto-step", timeout=5000) is not None, "first visit shows how to play")
+        await pg.evaluate("store.data.seen = Object.fromEntries(Object.keys(GAMES).map(k => [k, true])); store.data.nick = 'Tester'; store.data.coins = 300; store.save()")
+
+        print("Games")
+        await pg.goto(BASE + "#/")
+        await pg.goto(BASE + "#/top10")
+        await pg.wait_for_selector(".table")
+        await pg.click("text=Reveal an answer")
+        await guess("Pepe Reina")
+        check(await pg.locator(".table .found").count() >= 1, "top10: reveal fills an answer")
+        for g in ["lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "draft", "weekly", "higherlower", "speed"]:
+            await pg.goto(BASE + "#/" + g)
+            await pg.wait_for_selector(".question, .final", timeout=10000)
+            if g == "lineup":
+                await pg.click(".pl >> nth=4")
+                await pg.wait_for_selector(".sheet")
+                await pg.click(".sheet .close")
+            elif g in ("hotcold", "career", "whoami", "transfer", "grid"):
+                for n in ["Modric", "Kroos", "Kane"]:
+                    await guess(n)
+            elif g == "kits":
+                await pg.click(".option >> nth=0")
+                await pg.wait_for_timeout(1400)
+            elif g == "draft":
+                for i in range(11):
+                    await pg.click(f".slot >> nth={i} >> .pick >> nth=2")
+            elif g == "speed":
+                await pg.click("text=Start the clock")
+                await guess("Kane")
+            elif g == "higherlower":
+                btn = pg.locator(".hl button").first
+                if await btn.count():
+                    await btn.click()
+            check(await pg.locator("#app h1, #app .question").count() > 0, f"{g}: screen renders")
+            await shot(g)
+
+        print("Pages")
+        for r in ["profile", "badges", "leaderboard", "leagues", "leagues/ABCDE", "halloffame", "h2h", "about", "privacy", "terms"]:
+            await pg.goto(BASE + "#/" + r)
+            await pg.wait_for_timeout(600)
+            check(await pg.locator("#app h1").count() > 0, f"{r}: page renders")
+            await shot(r.replace("/", "-"))
+
+        print("Nickname filter")
+        await pg.goto(BASE + "#/profile")
+        await pg.fill(".settings input[type=text]", "sh1tface")
+        await pg.keyboard.press("Tab")
+        await pg.wait_for_timeout(200)
+        check(await pg.evaluate("store.data.nick") == "Tester", "offensive nickname is refused")
+
+        print("Sign in and sync")
+        await pg.fill(".account input[type=email]", "fan@example.com")
+        await pg.click(".account button[type=submit]")
+        await pg.wait_for_selector(".account input[inputmode=numeric]")
+        await pg.fill(".account input[inputmode=numeric]", "123456")
+        await pg.click(".account button[type=submit]")
+        await pg.wait_for_timeout(800)
+        check(await pg.evaluate("store.data.coins") == 999, "progress merges from the account")
+        check(await pg.evaluate("store.data.device") == "synced-device-1", "leaderboard identity follows the account")
+        await shot("profile-signed-in")
+
+        print("Admin")
+        await pg.goto(BASE + "#/admin")
+        await pg.wait_for_selector(".admin-item", timeout=5000)
+        check(await pg.locator(".admin-item.flagged").count() == 1, "puzzle reported twice is flagged")
+        await shot("admin")
+
+        print("What's new and offline notice")
+        await pg.evaluate("store.data.lastVersion = '0.1'; store.save()")
+        await pg.goto(BASE + "#/")
+        await pg.reload()
+        await pg.wait_for_selector(".whatsnew", timeout=5000)
+        check(True, "what's new shows after an update")
+        await ctx.set_offline(True)
+        await pg.wait_for_timeout(300)
+        check(await pg.locator("#offline").is_visible(), "offline notice appears")
+        await ctx.set_offline(False)
+        await pg.wait_for_timeout(300)
+        check(not await pg.locator("#offline").is_visible(), "offline notice hides when back online")
+
+        for e in errors:
+            failures.append("JS error: " + e)
+            print("  FAIL JS error:", e)
+        await browser.close()
+    srv.shutdown()
+    print(f"\n{len(failures)} problem(s)" if failures else "\nAll checks passed")
+    sys.exit(1 if failures else 0)
+
+
+asyncio.run(main())

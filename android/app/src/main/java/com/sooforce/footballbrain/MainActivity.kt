@@ -119,6 +119,13 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** The installed build number, compared with the newest GitHub release to offer updates. */
+        @JavascriptInterface
+        fun versionCode(): Int = runCatching {
+            val info = packageManager.getPackageInfo(packageName, 0)
+            if (Build.VERSION.SDK_INT >= 28) info.longVersionCode.toInt() else @Suppress("DEPRECATION") info.versionCode
+        }.getOrDefault(0)
+
         @JavascriptInterface
         fun openUrl(url: String) {
             runOnUiThread { runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) } }

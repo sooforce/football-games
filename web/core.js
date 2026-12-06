@@ -165,8 +165,16 @@ const clubName = (id) => S.clubs[id] || "Unknown club";
 /** Runs fn now if careers and transfers have loaded, otherwise after they do. */
 function withExtra(fn) {
   if (S.extraLoaded) return fn();
-  app.innerHTML = `<div class="loading">Loading player careers…</div>`;
+  app.innerHTML = skeletonPage();
   S.extraReady.then(() => { if (S.extraLoaded) fn(); else app.innerHTML = `<div class="loading">Couldn't load player careers. Check your connection.</div>`; });
+}
+
+/* ---------- loading placeholders ---------- */
+function skeletonRows(n = 6) {
+  return `<div class="skel-list" aria-busy="true" aria-label="Loading">${Array.from({ length: n }, (_, i) => `<div class="skel skel-row" style="--w:${60 + ((i * 37) % 35)}%"></div>`).join("")}</div>`;
+}
+function skeletonPage() {
+  return `<div class="skel-page" aria-busy="true" aria-label="Loading"><div class="skel skel-title"></div><div class="skel skel-line"></div><div class="skel skel-card"></div>${skeletonRows(4)}</div>`;
 }
 
 /* ---------- coins ---------- */
@@ -174,6 +182,7 @@ function updateCoins(bump) {
   const pill = $("#coinPill");
   if (!pill) return;
   $("span", pill).textContent = store.data.coins;
+  pill.setAttribute("aria-label", `${store.data.coins} coins, open your profile`);
   if (bump) { pill.classList.remove("bump"); void pill.offsetWidth; pill.classList.add("bump"); }
 }
 function addCoins(n, why) {
@@ -374,7 +383,7 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p></div>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
   $("[data-feedback]", el).onclick = () => openFeedback();
   return el;
 }
@@ -666,6 +675,7 @@ function renderProfile() {
   app.append(h(`<section class="statblock"><h2>Career totals</h2><div class="statgrid">
     <div><b>${played}</b><span>Daily played</span></div><div><b>${wins}</b><span>Wins</span></div>
     <div><b>${bestStreak}</b><span>Best streak</span></div><div><b>${store.data.best.hl || 0}</b><span>Best H/L run</span></div></div></section>`));
+  if (ACCOUNT.enabled) app.append(ACCOUNT.block());
   app.append(settingsBlock());
   app.append(h(`<div class="actions"><a class="btn" href="#/badges">${I.badge}<span>Badges</span></a><a class="btn" href="#/leagues">${I.users}<span>Leagues</span></a><a class="btn" href="#/halloffame">${I.star}<span>Hall of fame</span></a></div>`));
   app.append(h(`<h3 class="section">Game by game</h3>`));
@@ -687,7 +697,9 @@ function settingsBlock() {
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);
   const nick = $("input[type=text]", el);
   nick.addEventListener("change", () => {
-    const v = nick.value.trim().replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 16);
+    const raw = nick.value.trim();
+    const v = cleanNick(raw);
+    if (raw && !v) { nick.value = store.data.nick || ""; return; }
     nick.value = v;
     store.data.nick = v;
     store.save();
@@ -736,7 +748,19 @@ function renderBadges() {
 
 /* ================= ROUTER ================= */
 const ONLINE_PAGES = ["leaderboard", "h2h", "usage", "leagues", "halloffame"];
+const INFO_PAGES = { about: () => renderAbout(), privacy: () => renderPrivacy(), terms: () => renderTerms(), admin: (parts) => renderAdmin(parts[1]) };
+const calmMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function route() {
+  if (document.startViewTransition && !calmMotion() && route._ready) {
+    const t = document.startViewTransition(() => routeNow());
+    for (const pr of [t.ready, t.finished, t.updateCallbackDone]) if (pr) pr.catch(() => {});
+  } else {
+    routeNow();
+    if (!calmMotion()) { app.classList.remove("enter"); void app.offsetWidth; app.classList.add("enter"); }
+  }
+  route._ready = true;
+}
+function routeNow() {
   clearInterval(tickTimer);
   if (window.ONLINE) window.ONLINE.stopTimers();
   if (window._gameTimer) { clearInterval(window._gameTimer); window._gameTimer = null; }
@@ -757,8 +781,58 @@ function route() {
     if (!store.data.seen[page] && GAMES[page].howto) setTimeout(() => showTutorial(page), 250);
   } else if (page === "stats" || page === "profile") renderProfile();
   else if (page === "badges") renderBadges();
+  else if (INFO_PAGES[page]) INFO_PAGES[page](parts);
   else if (ONLINE_PAGES.includes(page) && window.ONLINE) window.ONLINE.render(page, parts);
   else renderHome();
+  const h1 = $("h1", app);
+  document.title = page && h1 ? `${h1.textContent} | ${APP_NAME}` : `${APP_NAME}: Know the game. Own the Legacy.`;
+}
+
+/* ---------- connection, updates ---------- */
+function watchConnection() {
+  const bar = $("#offline");
+  const set = () => { bar.hidden = navigator.onLine; document.body.classList.toggle("is-offline", !navigator.onLine); };
+  window.addEventListener("online", () => { set(); toast("Back online", "good"); if (window.ONLINE) window.ONLINE.flush(); if (ACCOUNT.user()) ACCOUNT.push(); });
+  window.addEventListener("offline", set);
+  set();
+}
+function updatePrompt(text, label, fn) {
+  const bar = $("#updatebar");
+  bar.innerHTML = `<span>${esc(text)}</span><button class="btn primary small"><span>${esc(label)}</span></button><button class="close" aria-label="Later">${I.close}</button>`;
+  bar.hidden = false;
+  $(".btn", bar).onclick = fn;
+  $(".close", bar).onclick = () => (bar.hidden = true);
+}
+/** Android: compare the installed build with the newest GitHub release and offer a one-tap download. */
+async function checkAppUpdate() {
+  const B = window.AndroidBridge;
+  if (!B || !B.versionCode) return;
+  try {
+    const mine = Number(B.versionCode());
+    const r = await fetch("https://api.github.com/repos/sooforce/football-games/releases/latest", { headers: { Accept: "application/vnd.github+json" } });
+    if (!r.ok) return;
+    const rel = await r.json();
+    const latest = Number(String(rel.tag_name || "").replace(/\D/g, ""));
+    const apk = (rel.assets || []).find((a) => /\.apk$/i.test(a.name));
+    if (!apk || !(latest > mine) || store.data.skipBuild === latest) return;
+    updatePrompt("A new version of Football Legacy is available.", "Update", () => {
+      B.openUrl(apk.browser_download_url);
+      toast("Downloading. Open the file when it finishes to install.", "", 4000);
+      $("#updatebar").hidden = true;
+    });
+    $("#updatebar .close").onclick = () => { $("#updatebar").hidden = true; store.data.skipBuild = latest; store.save(); };
+  } catch (e) { /* offline */ }
+}
+/** Website: when a new version has been downloaded in the background, offer a reload. */
+function registerWorker() {
+  if (!("serviceWorker" in navigator) || location.protocol !== "https:" || window.AndroidBridge) return;
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register("sw.js").then((reg) => {
+    setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+  }).catch(() => {});
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    if (hadController) updatePrompt("A new version of Football Legacy is ready.", "Reload", () => location.reload());
+  });
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -768,15 +842,17 @@ document.addEventListener("DOMContentLoaded", async () => {
   window.addEventListener("hashchange", route);
   store.load();
   updateCoins();
+  watchConnection();
   try {
     await loadData();
     route();
     if (window.ONLINE) window.ONLINE.trackVisit();
+    showWhatsNew();
+    if (ACCOUNT.user()) ACCOUNT.pull().then((ok) => { if (ok && (location.hash === "" || location.hash === "#/")) routeNow(); });
+    checkAppUpdate();
   } catch (e) {
     app.innerHTML = `<div class="loading">The game data didn't load. Check your connection and reopen the app.</div>`;
     console.error(e);
   }
-  if ("serviceWorker" in navigator && location.protocol === "https:" && !window.AndroidBridge) {
-    navigator.serviceWorker.register("sw.js").catch(() => {});
-  }
+  registerWorker();
 });

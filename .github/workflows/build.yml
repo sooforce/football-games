@@ -11,7 +11,21 @@ permissions:
   id-token: write
 
 jobs:
+  test:
+    name: Play every game
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install browser
+        run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Run smoke tests
+        run: python tests/smoke.py
+
   android:
+    needs: test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -41,6 +55,7 @@ jobs:
           make_latest: true
 
   website:
+    needs: test
     runs-on: ubuntu-latest
     environment:
       name: github-pages

@@ -31,7 +31,7 @@
     const left = [];
     for (const row of q) {
       try { await api("scores", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ ...row, nick: nick() }) }); }
-      catch (e) { left.push(row); }
+      catch (e) { if (!/^4/.test(e.message)) left.push(row); } // keep for retry only when offline or the server failed
     }
     try { localStorage.setItem(pendingKey, JSON.stringify(left)); } catch (e) { /* ignore */ }
   }
@@ -48,7 +48,7 @@
       <button class="btn primary" type="submit"><span>Save nickname</span></button></form>`);
     el.addEventListener("submit", (e) => {
       e.preventDefault();
-      const v = $("input", el).value.trim().replace(/[^\p{L}\p{N} _.-]/gu, "").slice(0, 16);
+      const v = cleanNick($("input", el).value);
       if (!v) return;
       store.data.nick = v;
       store.save();
@@ -70,7 +70,7 @@
     const seg = h(`<div class="seg" style="margin-top:14px"><button data-t="today" class="${tab === "today" ? "on" : ""}">Today</button><button data-t="week" class="${tab === "week" ? "on" : ""}">This week</button></div>`);
     seg.onclick = (e) => { const b = e.target.closest("button"); if (b) renderBoard(b.dataset.t); };
     app.append(seg);
-    const list = h(`<ol class="table lboard"><li><span class="pos"></span><span class="who muted">Loading…</span><span></span></li></ol>`);
+    const list = h(`<ol class="table lboard">${Array.from({ length: 6 }, () => `<li class="skel-li"><div class="skel skel-row"></div></li>`).join("")}</ol>`);
     app.append(list);
     app.append(footer());
     const day = dayNumber();
@@ -146,7 +146,7 @@
   let poll = null;
   async function renderRoom(code) {
     clearInterval(poll);
-    app.innerHTML = `<div class="loading">Opening room ${esc(code)}…</div>`;
+    app.innerHTML = skeletonPage();
     let room;
     try { room = (await api(`rooms?code=eq.${code}&select=*`))[0]; } catch (e) { app.innerHTML = ""; app.append(offline("Check your connection and try again.")); return; }
     if (!room) { app.innerHTML = ""; app.append(h(`<div class="statblock"><h2>Room ${esc(code)} not found</h2><p class="note">Check the code with your friend.</p></div>`)); return; }
@@ -214,7 +214,7 @@
     app.innerHTML = "";
     app.append(h(`<h1 class="page-title">How it's used</h1>`));
     app.append(h(`<p class="note">Anonymous counts from the website and the Android app. A player is one device; nothing personal is stored.</p>`));
-    const body = h(`<div><div class="loading">Loading…</div></div>`);
+    const body = h(`<div>${skeletonRows(5)}</div>`);
     app.append(body);
     app.append(footer());
     const today = dayNumber();
@@ -322,7 +322,7 @@
     app.append(h(`<h1 class="page-title">Friends leagues</h1>`));
     app.append(h(`<p class="note">Your own table with friends. Points come from everyone's daily puzzles; the table resets each week, and the season table runs all month.</p>`));
     if (!nick()) { app.append(nickForm(renderLeagues)); app.append(footer()); return; }
-    const mine = h(`<div><div class="loading">Loading your leagues…</div></div>`);
+    const mine = h(`<div>${skeletonRows(3)}</div>`);
     app.append(mine);
     app.append(h(`<h3 class="section">Start a league</h3>`));
     const create = h(`<form class="joinform"><input type="text" maxlength="24" placeholder="League name" style="letter-spacing:0;text-transform:none;font-size:16px;font-stretch:100%;font-weight:600"><button class="btn primary" type="submit"><span>Create</span></button></form>`);
@@ -330,6 +330,7 @@
       e.preventDefault();
       const name = $("input", create).value.trim().slice(0, 24);
       if (!name) return toast("Give your league a name");
+      if (!nickAllowed(name)) return toast("That league name isn't allowed. Please pick another.", "bad");
       try {
         let code = code5();
         for (let i = 0; i < 3; i++) {
@@ -362,7 +363,7 @@
     } catch (e) { mine.innerHTML = ""; mine.append(offline("Check your connection and try again.")); }
   }
   async function renderLeague(code, tab = "week") {
-    app.innerHTML = `<div class="loading">Opening league ${esc(code)}…</div>`;
+    app.innerHTML = skeletonPage();
     let league, members;
     try {
       league = (await api(`leagues?code=eq.${code}&select=*`))[0];
@@ -384,7 +385,7 @@
     const seg = h(`<div class="seg" style="margin-top:14px"><button data-t="today" class="${tab === "today" ? "on" : ""}">Today</button><button data-t="week" class="${tab === "week" ? "on" : ""}">This week</button><button data-t="month" class="${tab === "month" ? "on" : ""}">This month</button></div>`);
     seg.onclick = (e) => { const b = e.target.closest("button"); if (b) renderLeague(code, b.dataset.t); };
     app.append(seg);
-    const list = h(`<ol class="table lboard"><li><span class="pos"></span><span class="who muted">Loading…</span><span></span></li></ol>`);
+    const list = h(`<ol class="table lboard">${Array.from({ length: 6 }, () => `<li class="skel-li"><div class="skel skel-row"></div></li>`).join("")}</ol>`);
     app.append(list);
     app.append(footer());
     try {
@@ -407,7 +408,7 @@
     app.innerHTML = "";
     app.append(h(`<h1 class="page-title">Hall of fame</h1>`));
     app.append(h(`<p class="note">The player with the most points in each calendar month. The current month is still being played.</p>`));
-    const list = h(`<ol class="hof"><li><span></span><span class="muted">Loading…</span><span></span></li></ol>`);
+    const list = h(`<ol class="hof">${Array.from({ length: 6 }, () => `<li class="skel-li"><div class="skel skel-row"></div></li>`).join("")}</ol>`);
     app.append(list);
     app.append(footer());
     try {
