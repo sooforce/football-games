@@ -76,3 +76,8 @@ grant insert on public.events to anon, authenticated;
 create or replace view public.usage_daily as select day, count(distinct device) filter (where kind = 'visit') as visitors, count(distinct device) filter (where kind = 'visit' and platform = 'android') as app_visitors, count(*) filter (where kind = 'start') as opens, count(*) filter (where kind = 'finish') as finishes from public.events group by day;
 create or replace view public.usage_games as select day, game, count(*) filter (where kind = 'start') as opens, count(*) filter (where kind = 'finish') as finishes, count(distinct device) as players from public.events where game is not null group by day, game;
 grant select on public.usage_daily, public.usage_games to anon, authenticated;
+-- Read totals with the caller's rights (no security definer views). Event rows hold no personal data.
+alter view public.usage_daily set (security_invoker = true);
+alter view public.usage_games set (security_invoker = true);
+create policy "read events" on public.events for select to anon, authenticated using (true);
+grant select on public.events to anon, authenticated;
