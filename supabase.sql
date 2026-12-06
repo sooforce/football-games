@@ -81,3 +81,28 @@ alter view public.usage_daily set (security_invoker = true);
 alter view public.usage_games set (security_invoker = true);
 create policy "read events" on public.events for select to anon, authenticated using (true);
 grant select on public.events to anon, authenticated;
+
+-- Football Legacy update: new games, friends leagues, live head-to-head, feedback.
+alter table public.scores drop constraint if exists scores_game_check;
+alter table public.scores add constraint scores_game_check check (game in ('top10','lineup','hotcold','career','grid','whoami','higherlower','transfer','kits','draft','speed','weekly'));
+alter table public.rooms drop constraint if exists rooms_game_check;
+alter table public.rooms add constraint rooms_game_check check (game in ('top10','lineup','hotcold','career','grid','whoami','transfer','kits','draft'));
+drop index if exists public.scores_one_per_day;
+create unique index if not exists scores_one_per_day on public.scores (device, game, day) where game not in ('higherlower','speed');
+create table if not exists public.leagues (code text primary key, created_at timestamptz not null default now(), name text not null check (char_length(name) between 1 and 24), owner text not null);
+create table if not exists public.league_members (id bigint generated always as identity primary key, created_at timestamptz not null default now(), code text not null references public.leagues(code) on delete cascade, device text not null, nick text not null check (char_length(nick) between 1 and 16), unique (code, device));
+create table if not exists public.room_live (id bigint generated always as identity primary key, created_at timestamptz not null default now(), code text not null references public.rooms(code) on delete cascade, device text not null, nick text not null, pts int not null check (pts between 0 and 100));
+create table if not exists public.feedback (id bigint generated always as identity primary key, created_at timestamptz not null default now(), message text not null check (char_length(message) between 1 and 1000), page text, nick text, device text, platform text, day int);
+alter table public.leagues enable row level security;
+alter table public.league_members enable row level security;
+alter table public.room_live enable row level security;
+alter table public.feedback enable row level security;
+create policy "read leagues" on public.leagues for select to anon, authenticated using (true);
+create policy "add leagues" on public.leagues for insert to anon, authenticated with check (true);
+create policy "read league members" on public.league_members for select to anon, authenticated using (true);
+create policy "add league members" on public.league_members for insert to anon, authenticated with check (true);
+create policy "read room live" on public.room_live for select to anon, authenticated using (true);
+create policy "add room live" on public.room_live for insert to anon, authenticated with check (true);
+create policy "send feedback" on public.feedback for insert to anon, authenticated with check (true);
+grant select, insert on public.leagues, public.league_members, public.room_live to anon, authenticated;
+grant insert on public.feedback to anon, authenticated;

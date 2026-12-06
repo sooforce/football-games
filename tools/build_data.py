@@ -356,6 +356,20 @@ def main():
         if path:
             careers[int(pid)] = path
 
+    # Peak market value (EUR millions) for the Draft game
+    mv = pd.read_csv(os.path.join(a.tm, "player_market_value/player_market_value.csv"))
+    mv = mv[mv.player_id.isin(keep)]
+    peak = (mv.groupby("player_id").value.max() / 1e6).round(1).to_dict()
+
+    # Paid transfers in order (Transfer Trail)
+    thp = pd.read_csv(a.transfers, usecols=["player_id", "transfer_date", "from_team_name", "to_team_name", "transfer_fee", "transfer_type"])
+    thp = thp[thp.player_id.isin(keep) & (thp.transfer_fee >= 500000)]
+    thp = thp[~thp.to_team_name.astype(str).str.contains(junk) & ~thp.from_team_name.astype(str).str.contains(junk)].sort_values(["player_id", "transfer_date"])
+    trails = {}
+    for pid, grp in thp.groupby("player_id"):
+        trails[int(pid)] = [[int(str(r.transfer_date)[:4]), round(r.transfer_fee / 1e6, 1), " ".join(str(r.from_team_name).split()), " ".join(str(r.to_team_name).split()), 1 if r.transfer_type == "Loan" else 0]
+                            for r in grp.itertuples() if str(r.transfer_date)[:4].isdigit()]
+
     used_clubs = set()
     players = []
     for pid in sorted(keep, key=lambda i: -fame.get(i, 0)):
@@ -386,6 +400,10 @@ def main():
         })
         if fame.get(pid, 0) >= 200 and int(pid) in careers:
             players[-1]["car"] = careers[int(pid)]
+        if peak.get(pid):
+            players[-1]["pv"] = peak[pid]
+        if fame.get(pid, 0) >= 200 and len(trails.get(int(pid), [])) >= 2:
+            players[-1]["tr"] = trails[int(pid)]
     players.extend(manual_players)
     for p in players:
         if p.get("f", 0) is None:
@@ -489,7 +507,6 @@ def main():
             json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
         print(name, os.path.getsize(os.path.join(OUT, name)) // 1024, "KB")
 
-    dump("players.json", {"players": players, "clubs": clubs})
     dump("top10.json", {"lists": top10, "order": order10})
     dump("lineups.json", {"lineups": lineups, "order": orderLU})
     clubs = {int(t): club_names[t] for t in used_clubs}
@@ -497,7 +514,13 @@ def main():
     gorder = [i for i, g in enumerate(grids) if g["d"] <= 2]
     rnd.shuffle(gorder)
     dump("grids.json", {"grids": grids, "order": gorder})
+    extra = {}
+    for p_ in players:
+        e = {k: p_.pop(k) for k in ("car", "tr") if k in p_}
+        if e:
+            extra[p_["id"]] = e
     dump("players.json", {"players": players, "clubs": clubs})
+    dump("extra.json", extra)
     print(len(grids), "grids", sum(1 for p in players if "car" in p), "careers")
     print(len(players), "players,", len(top10), "top-10 lists,", len(lineups), "line-ups,", len(secrets), "secrets")
 

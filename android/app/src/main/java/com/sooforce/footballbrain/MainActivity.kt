@@ -96,13 +96,13 @@ class MainActivity : ComponentActivity() {
         fun shareImage(base64Png: String, title: String) {
             runCatching {
                 val dir = File(cacheDir, "shared").apply { mkdirs() }
-                val file = File(dir, "football-brain-result.png")
+                val file = File(dir, "football-legacy-result.png")
                 file.writeBytes(Base64.decode(base64Png, Base64.DEFAULT))
                 val uri = FileProvider.getUriForFile(this@MainActivity, "$packageName.files", file)
                 val send = Intent(Intent.ACTION_SEND)
                     .setType("image/png")
                     .putExtra(Intent.EXTRA_STREAM, uri)
-                    .putExtra(Intent.EXTRA_TEXT, "Football Brain: https://sooforce.github.io/football-games/")
+                    .putExtra(Intent.EXTRA_TEXT, "Football Legacy: https://sooforce.github.io/football-games/")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 runOnUiThread { startActivity(Intent.createChooser(send, title)) }
             }

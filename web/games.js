@@ -1,18 +1,30 @@
-/* Football Brain games. Each registers itself in GAMES. */
+/* Football Legacy games. Each registers itself in GAMES. */
 "use strict";
 
 /* ================= TOP 10 ================= */
 GAMES.top10 = {
   title: "Top 10", color: "var(--g-top10)", desc: "Name everyone in a top 10. Three wrong answers and you're sent off.",
-  icon: '<span style="font-family:var(--display);font-weight:800;font-size:28px;line-height:1">10</span>',
+  icon: '<span class="t10">10</span>',
+  howto: ["A football list appears, like the top scorers of a season. Name the ten players on it.", "Type a name and pick the player. Right answers drop into their place in the table.",
+    "A wrong answer is a yellow card. The third card is a red, and you're sent off.", "Stuck? Spend 25 coins to reveal an answer."],
   status: (day) => statusPill("top10", day, (st) => `${st.found.length}/10`),
   render(mode) {
     const day = dayNumber();
+    const week = weekNumber();
     const lists = S.top10.lists;
     const fresh = () => ({ found: [], wrong: [], lives: TOP10_LIVES, done: false, won: false });
+    const KEY = mode === "weekly" ? "weekly" : "top10";
+    const SLOT = mode === "weekly" ? week : day;
     let idx, state, P;
-    if (mode === "daily") {
-      idx = puzzleIndex(S.top10.order, day);
+    if (mode === "weekly") {
+      const hard = shuffleSeeded(lists.map((l, i) => [l, i]).filter(([l]) => l.d === 3).map(([, i]) => i), 19);
+      idx = hard[(week - 1) % hard.length];
+      state = store.daily("weekly", week) || fresh();
+    } else if (mode === "daily") {
+      // Themed weeks: today's list comes from this week's theme when one matches.
+      const t = currentTheme();
+      const themed = S.top10.order.filter((i) => t.test.test(lists[i].title));
+      idx = themed.length >= 3 ? themed[(day - 1) % themed.length] : puzzleIndex(S.top10.order, day);
       state = store.daily("top10", day) || fresh();
     } else {
       P = practice("top10", (d) => {
@@ -24,13 +36,14 @@ GAMES.top10 = {
     }
     const L = lists[idx] || lists[0];
     const answerIds = new Set(L.answers.map((a) => a.id));
-    const save = () => { if (mode === "daily") store.setDaily("top10", day, state); };
     const pts = () => state.found.length * 10;
+    const save = () => { if (mode === "daily" || mode === "weekly") store.setDaily(KEY, SLOT, state); else liveProgress("top10", pts()); };
     let freshId = null;
 
     function end() {
       if (state.found.length === 10) award("perfect10");
       if (mode === "daily") finishDaily("top10", day, state.won, pts());
+      else if (mode === "weekly") finishWeekly(state.won, pts());
       else finishPractice("top10", pts());
     }
     function guess(p) {
@@ -56,11 +69,11 @@ GAMES.top10 = {
       const squares = L.answers.map((a) => (state.found.includes(a.id) ? "g" : "x")).concat(state.wrong.map((_, i) => (i === 2 ? "r" : "y")));
       const cards = state.wrong.map((_, i) => (i === 2 ? "🟥" : "🟨")).join("");
       return { title: L.title, score: `${n}/10`, scoreText: `${n}/10`, squares, cols: 10, sub: n === 10 ? "Perfect ten" : state.wrong.length === 3 ? "Sent off" : "",
-        text: `Football Brain, Top 10${mode === "daily" ? `, matchday ${day}` : ""}\n${L.title}\n${"🟩".repeat(n)}${"⬜".repeat(10 - n)} ${n}/10 ${cards}\n${SITE_URL}` };
+        text: `Football Legacy, Top 10${mode === "daily" ? `, matchday ${day}` : ""}\n${L.title}\n${"🟩".repeat(n)}${"⬜".repeat(10 - n)} ${n}/10 ${cards}\n${SITE_URL}` };
     }
     function draw() {
-      gameTop("top10", mode);
-      app.append(question("Top 10", "var(--g-top10)", L.title, L.sub, mode));
+      if (mode === "weekly") { app.innerHTML = ""; app.append(question("Weekly challenge", "var(--g-weekly)", L.title, `${L.sub}. One hard list all week, with its own leaderboard. Win it for 30 coins.`, "weekly")); }
+      else { gameTop("top10", mode); app.append(question("Top 10", "var(--g-top10)", L.title, L.sub, mode)); }
       const used = TOP10_LIVES - Math.max(state.lives, 0);
       const cards = [0, 1, 2].map((i) => `<span class="card-ico ${i < used ? (i === 2 ? "r" : "y") : ""}"></span>`).join("");
       const bookText = ["No bookings", "Booked", "On a yellow", "Sent off"][used];
@@ -68,8 +81,22 @@ GAMES.top10 = {
       if (state.done) {
         const n = state.found.length;
         app.append(n === 10 ? finalBanner(true, n, 10, "Perfect ten", "You named the whole list.") : finalBanner(false, n, 10, "Sent off", `You found ${n}. Tap any name to see the player.`));
-        app.append(resultActions("top10", mode, card(), idx));
-      } else app.append(searchBox({ placeholder: "Type a player's name", onPick: guess }));
+        app.append(resultActions(mode === "weekly" ? "weekly" : "top10", mode, card(), idx));
+      } else {
+        app.append(searchBox({ placeholder: "Type a player's name", onPick: guess }));
+        const hint = h(`<div class="actions" style="margin:-4px 0 14px"></div>`);
+        hint.append(coinButton("Reveal an answer", 25, () => {
+          const a = L.answers.find((x) => !state.found.includes(x.id));
+          if (!a) return;
+          state.found.push(a.id);
+          freshId = a.id;
+          if (state.found.length === L.answers.length) { state.done = true; state.won = true; }
+          save();
+          if (state.done) end();
+          draw();
+        }));
+        app.append(hint);
+      }
       const ol = h(`<ol class="table"></ol>`);
       for (const a of L.answers) {
         const p = S.byId.get(a.id);
@@ -123,6 +150,8 @@ const POS_SHORT = { Goalkeeper: "GK", Defender: "DF", Midfielder: "MF", Forward:
 GAMES.lineup = {
   title: "Line-Up", color: "var(--g-lineup)", icon: I.shirtIcon,
   desc: "Rebuild a famous starting XI, guessing each surname letter by letter.",
+  howto: ["You see the starting XI of a famous match: shirt numbers, flags and positions.", "Tap a shirt and guess the surname, Wordle-style: green is the right letter in the right spot, yellow is in the name.",
+    "You get 6 tries per player. Name 8 or more of the 11 to win.", "Spend 10 coins to reveal a letter when you're stuck."],
   status: (day) => statusPill("lineup", day, (st) => `${st.status.filter((x) => x === "solved").length}/11`),
   render(mode) {
     const day = dayNumber();
@@ -142,9 +171,10 @@ GAMES.lineup = {
     }
     const LU = all[idx] || all[0];
     const answers = LU.xi.map((p) => answerOf(p.name));
-    const save = () => { if (mode === "daily") store.setDaily("lineup", day, state); };
     const solved = () => state.status.filter((s) => s === "solved").length;
     const pts = () => solved() * 9 + (solved() === 11 ? 1 : 0);
+    const save = () => { if (mode === "daily") store.setDaily("lineup", day, state); else liveProgress("lineup", pts()); };
+    state.hints = state.hints || {};
 
     function checkDone() {
       if (!state.status.every((s) => s !== "open")) return;
@@ -158,7 +188,7 @@ GAMES.lineup = {
       const squares = state.status.map((s, i) => (s === "solved" ? (state.tries[i].length === 1 ? "s" : "g") : "r"));
       const sq = state.status.map((s, i) => (s === "solved" ? (state.tries[i].length === 1 ? "⭐" : "🟩") : "🟥")).join("");
       return { title: `${LU.team}, ${LU.comp} ${LU.date.slice(0, 4)}`, score: `${solved()}/11`, scoreText: `${solved()}/11`, squares, cols: 11, sub: LU.score,
-        text: `Football Brain, Line-Up${mode === "daily" ? `, matchday ${day}` : ""}\n${LU.team}, ${LU.comp} ${LU.date.slice(0, 4)}\n${sq} ${solved()}/11\n${SITE_URL}` };
+        text: `Football Legacy, Line-Up${mode === "daily" ? `, matchday ${day}` : ""}\n${LU.team}, ${LU.comp} ${LU.date.slice(0, 4)}\n${sq} ${solved()}/11\n${SITE_URL}` };
     }
     function draw() {
       gameTop("lineup", mode);
@@ -216,11 +246,12 @@ GAMES.lineup = {
           <div class="head">${shirt(p.num, "", POS_SHORT[p.pos])}<div><h2>${flagOf(p.country)} ${esc(countryName(p.country))}</h2><p>${esc(p.pos)}. ${one ? "Known by one name" : "Surname"}, ${ans.length} letters.</p></div>
             <button class="close" aria-label="Close">${I.close}</button></div>
           <div class="board" style="--tile:${tile}px">${rows.join("")}</div>
+          ${st === "open" && (state.hints[i] || []).length ? `<div class="hintline">${(state.hints[i] || []).map((k) => `Letter ${k + 1} is ${ans[k]}`).join(" · ")}</div>` : ""}
           ${st !== "open" ? `<div class="reveal-name ${st}"><b>${esc(p.name)}</b><span>${st === "solved" ? `Named in ${plural(tries.length, "try", "tries")}` : esc(p.full)}</span></div>` : `
           <div class="legend"><span><i style="background:var(--pitch)"></i>Right spot</span><span><i style="background:var(--yellow)"></i>In the name</span><span><i style="background:#7d8d83"></i>Not in it</span></div>
           <div class="kb"><div class="kr">${krow("QWERTYUIOP")}</div><div class="kr">${krow("ASDFGHJKL")}</div>
             <div class="kr"><button class="wide" data-k="ENTER">Enter</button>${krow("ZXCVBNM")}<button class="wide" data-k="BACK" aria-label="Delete">${I.bksp}</button></div></div>
-          <div class="actions" style="justify-content:center"><button class="btn quiet" data-k="GIVEUP">${I.flag}<span>Reveal this player</span></button></div>`}</div>`;
+          <div class="actions" style="justify-content:center"><button class="btn coin" data-k="HINT"><i></i><span>Reveal a letter (10)</span></button><button class="btn quiet" data-k="GIVEUP">${I.flag}<span>Reveal this player</span></button></div>`}</div>`;
       }
       function press(k) {
         if (state.status[i] !== "open") return;
@@ -236,6 +267,15 @@ GAMES.lineup = {
           save();
           checkDone();
         } else if (k === "GIVEUP") { state.status[i] = "failed"; save(); checkDone(); }
+        else if (k === "HINT") {
+          const known = new Set(state.hints[i] || []);
+          const free = [...ans].map((_, j) => j).filter((j) => !known.has(j));
+          if (free.length <= 1) { toast("Only one letter left to find"); return; }
+          if (!spendCoins(10)) return;
+          const pickJ = free[Math.floor(Math.random() * free.length)];
+          state.hints[i] = [...known, pickJ].sort((a, b) => a - b);
+          save();
+        }
         else if (/^[A-Z]$/.test(k) && cur.length < ans.length) cur += k;
         paint();
       }
@@ -305,6 +345,8 @@ const heat = (rank) => HEAT.find((x) => rank <= x[0]);
 
 GAMES.hotcold = {
   title: "Hot & Cold", color: "var(--g-hot)", icon: I.thermo, desc: "Find the secret player. Each guess shows how close you are.",
+  howto: ["There's a secret player. Guess anyone from the database.", "Each guess gets a rank: #1 is the answer, #2 is the closest player to it, and so on.",
+    "Team-mates, shared clubs, the same nationality, position and age bring you closer.", "Three free clues. After that, extra clues cost 15 coins."],
   status: (day) => statusPill("hotcold", day, (st) => (st.won ? `${st.guesses.length}` : "–")),
   render(mode) {
     const day = dayNumber();
@@ -318,14 +360,16 @@ GAMES.hotcold = {
     }
     const secret = S.byId.get(secretId);
     const N = S.players.length;
-    const save = () => { if (mode === "daily") store.setDaily("hotcold", day, state); };
     const pts = () => (state.won ? Math.max(10, 100 - (state.guesses.length - 1) * 3 - state.hints * 10) : 0);
+    const save = () => { if (mode === "daily") store.setDaily("hotcold", day, state); else liveProgress("hotcold", pts()); };
     let latest = null;
     function clues() {
       const longest = secret.cl.slice().sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]))[0];
       return [`${flagOf(secret.nat)} ${countryName(secret.nat)}`,
         { GK: "Goalkeeper", DEF: "Defender", MID: "Midfielder", FWD: "Forward" }[secret.pos] + (secret.p2 ? ` (${secret.p2})` : ""),
-        longest ? `Played for ${clubName(longest[0])}` : `Born in ${secret.by}`];
+        longest ? `Played for ${clubName(longest[0])}` : `Born in ${secret.by}`,
+        `Born in ${secret.by}`,
+        secret.cl.length > 1 ? `Also played for ${clubName(secret.cl.slice().sort((a, b) => (b[2] - b[1]) - (a[2] - a[1]))[1][0])}` : `${secret.g5} big-five league goals`];
     }
     function end(won) {
       state.done = true;
@@ -350,7 +394,7 @@ GAMES.hotcold = {
       const head = state.won ? `Found in ${plural(state.guesses.length, "guess", "guesses")}${state.hints ? `, ${plural(state.hints, "clue")}` : ""}` : `Gave up after ${plural(state.guesses.length, "guess", "guesses")}`;
       return { title: state.won ? `Found ${secret.n}` : "The secret player got away", score: state.won ? `${state.guesses.length}` : "?", scoreText: state.won ? `${state.guesses.length} guesses` : "no find",
         squares: state.guesses.slice(-33).map((id) => heat(r.get(id))[3]), cols: 11, sub: head,
-        text: `Football Brain, Hot & Cold${mode === "daily" ? `, matchday ${day}` : ""}\n${head}\n${[...trail].slice(-30).join("")}\n${SITE_URL}` };
+        text: `Football Legacy, Hot & Cold${mode === "daily" ? `, matchday ${day}` : ""}\n${head}\n${[...trail].slice(-30).join("")}\n${SITE_URL}` };
     }
     function row(id, r, cls = "") {
       const p = S.byId.get(id);
@@ -374,7 +418,8 @@ GAMES.hotcold = {
       if (state.hints || state.done) app.append(h(`<div class="clues">${(state.done ? cl : cl.slice(0, state.hints)).map((x) => `<span class="clue">${esc(x)}</span>`).join("")}</div>`));
       const act = h(`<div class="actions" style="margin-top:0"></div>`);
       if (!state.done) {
-        if (state.hints < cl.length) act.append(button(`Get a clue (${cl.length - state.hints} left)`, I.bulb, "", () => { state.hints++; save(); draw(); }));
+        if (state.hints < 3) act.append(button(`Get a clue (${3 - state.hints} free)`, I.bulb, "", () => { state.hints++; save(); draw(); }));
+        else if (state.hints < cl.length) act.append(coinButton("Extra clue", 15, () => { state.hints++; save(); draw(); }));
         if (state.guesses.length >= 3) act.append(button("Give up", I.flag, "quiet", () => { if (confirm("Reveal the secret player?")) { end(false); draw(); } }));
       }
       if (mode === "practice") act.append(button("Next player", I.shuffle, "", () => nextPractice("hotcold")));
@@ -397,12 +442,15 @@ GAMES.hotcold = {
 /* ================= CAREER PATH ================= */
 const CAREER_TRIES = 6;
 function careerPool(level) {
+  if (!S.extraLoaded) return secretPool(level);
   return secretPool(level).filter((id) => { const p = S.byId.get(id); return p.car && p.car.length >= 3; });
 }
 GAMES.career = {
   title: "Career Path", color: "var(--g-career)", icon: I.path, desc: "Guess the player from his clubs. Each miss reveals the next move.",
+  howto: ["You see the first club of a player's senior career and the year he joined.", "Guess who it is. Every miss reveals his next club.", "You have 6 guesses. The fewer clubs you need, the more points you score."],
   status: (day) => statusPill("career", day, (st) => (st.won ? `${st.guesses.length}/${CAREER_TRIES}` : "–")),
-  render(mode) {
+  render(mode) { withExtra(() => GAMES.career.play(mode)); },
+  play(mode) {
     const day = dayNumber();
     const fresh = () => ({ guesses: [], shown: 1, done: false, won: false });
     let secretId, state;
@@ -418,8 +466,8 @@ GAMES.career = {
     }
     const secret = S.byId.get(secretId);
     const car = secret.car;
-    const save = () => { if (mode === "daily") store.setDaily("career", day, state); };
     const pts = () => (state.won ? Math.max(10, 100 - ((state.solvedAt ?? state.shown) - 1) * 15) : 0);
+    const save = () => { if (mode === "daily") store.setDaily("career", day, state); else liveProgress("career", pts()); };
     function end(won) {
       state.done = true;
       state.won = won;
@@ -447,7 +495,7 @@ GAMES.career = {
       const sq = state.guesses.map((id) => (id === secretId ? "g" : "r"));
       return { title: state.won ? `${secret.n}: ${car.map((c) => c[0]).join(", ")}` : `The answer was ${secret.n}`, score: state.won ? `${state.guesses.length}/${CAREER_TRIES}` : "X", scoreText: state.won ? `${state.guesses.length}/${CAREER_TRIES}` : "X",
         squares: sq, cols: 6, sub: state.won ? `Solved with ${plural(state.solvedAt ?? state.shown, "club")} showing` : "Not this time",
-        text: `Football Brain, Career Path${mode === "daily" ? `, matchday ${day}` : ""}\n${sq.map((c) => (c === "g" ? "🟩" : "🟥")).join("")} ${state.won ? `${state.guesses.length}/${CAREER_TRIES}` : "X"}\n${SITE_URL}` };
+        text: `Football Legacy, Career Path${mode === "daily" ? `, matchday ${day}` : ""}\n${sq.map((c) => (c === "g" ? "🟩" : "🟥")).join("")} ${state.won ? `${state.guesses.length}/${CAREER_TRIES}` : "X"}\n${SITE_URL}` };
     }
     function draw() {
       gameTop("career", mode);
@@ -489,6 +537,8 @@ function fits(p, c) { return c[0] === "c" ? p.cl.some((x) => x[0] === c[1]) : p.
 
 GAMES.grid = {
   title: "Grid", color: "var(--g-grid)", icon: I.grid, desc: "Fill nine squares with players who fit both the row and the column.",
+  howto: ["Each square needs a player who played for both the club in its row and the club (or country) in its column.", "Tap a square and search for a player. You have 9 guesses, and each player can be used once.",
+    "Fill 6 or more squares to win. Spend 15 coins to see the initials of a player who fits."],
   status: (day) => statusPill("grid", day, (st) => `${st.cells.filter((x) => x).length}/9`),
   render(mode) {
     const day = dayNumber();
@@ -502,9 +552,9 @@ GAMES.grid = {
       state = P.state || (P.state = fresh());
     }
     const G = all[idx] || all[0];
-    const save = () => { if (mode === "daily") store.setDaily("grid", day, state); };
     const filled = () => state.cells.filter((x) => x).length;
     const pts = () => filled() * 11 + (filled() === 9 ? 1 : 0);
+    const save = () => { if (mode === "daily") store.setDaily("grid", day, state); else liveProgress("grid", pts()); };
     function end() {
       state.done = true;
       state.won = filled() >= 6;
@@ -515,7 +565,12 @@ GAMES.grid = {
     }
     function pickFor(cellIdx) {
       const r = G.r[Math.floor(cellIdx / 3)], c = G.c[cellIdx % 3];
-      const { close } = sheet(`<div class="head"><div><h2>${esc(critLabel(r))} + ${esc(critLabel(c))}</h2><p>Name a player who fits both. ${plural(state.left, "guess", "guesses")} left.</p></div><button class="close" aria-label="Close">${I.close}</button></div><div class="pick"></div>`);
+      const { close } = sheet(`<div class="head"><div><h2>${esc(critLabel(r))} + ${esc(critLabel(c))}</h2><p>Name a player who fits both. ${plural(state.left, "guess", "guesses")} left.</p></div><button class="close" aria-label="Close">${I.close}</button></div><div class="pick"></div><div class="actions ghint"></div>`);
+      const hintBox = $("#modal .ghint");
+      hintBox.append(coinButton("Show initials of an answer", 15, () => {
+        const s = sample(cellIdx);
+        hintBox.innerHTML = s ? `<p class="hintline" style="margin:6px 0 0">Try someone with the initials ${esc(s.n.split(" ").map((w) => w[0]).join("."))}</p>` : "";
+      }));
       const box = searchBox({ placeholder: "Search players", onPick: (p) => {
         close();
         if (state.cells.includes(p.id)) { toast(`${p.n} is already on your grid`); return; }
@@ -538,7 +593,7 @@ GAMES.grid = {
     function card() {
       const squares = state.cells.map((x) => (x ? "g" : "x"));
       return { title: `${G.r.map(critLabel).join(", ")} against ${G.c.map(critLabel).join(", ")}`, score: `${filled()}/9`, scoreText: `${filled()}/9`, squares, cols: 3, sub: `${plural(state.wrong.length, "wrong guess", "wrong guesses")}`,
-        text: `Football Brain, Grid${mode === "daily" ? `, matchday ${day}` : ""}\n${[0, 1, 2].map((r) => [0, 1, 2].map((c) => (state.cells[r * 3 + c] ? "🟩" : "⬜")).join("")).join("\n")}\n${filled()}/9\n${SITE_URL}` };
+        text: `Football Legacy, Grid${mode === "daily" ? `, matchday ${day}` : ""}\n${[0, 1, 2].map((r) => [0, 1, 2].map((c) => (state.cells[r * 3 + c] ? "🟩" : "⬜")).join("")).join("\n")}\n${filled()}/9\n${SITE_URL}` };
     }
     function draw() {
       gameTop("grid", mode);
@@ -593,8 +648,10 @@ function whoamiClues(p) {
 }
 GAMES.whoami = {
   title: "Who Am I?", color: "var(--g-who)", icon: I.mask, desc: "Clues appear one by one. The fewer you need, the more you score.",
+  howto: ["You start with one clue about a mystery player, and 100 points.", "Guess any time. Each wrong guess or extra clue costs 10 points.", "Solve it with 3 clues or fewer for the Sherlock badge."],
   status: (day) => statusPill("whoami", day, (st) => (st.won ? `${st.shown} clues` : "–")),
-  render(mode) {
+  render(mode) { withExtra(() => GAMES.whoami.play(mode)); },
+  play(mode) {
     const day = dayNumber();
     const fresh = () => ({ shown: 1, guesses: [], done: false, won: false });
     let secretId, state;
@@ -606,8 +663,8 @@ GAMES.whoami = {
     }
     const secret = S.byId.get(secretId);
     const clues = whoamiClues(secret);
-    const save = () => { if (mode === "daily") store.setDaily("whoami", day, state); };
     const pts = () => (state.won ? Math.max(10, 100 - (state.shown - 1) * 10) : 0);
+    const save = () => { if (mode === "daily") store.setDaily("whoami", day, state); else liveProgress("whoami", Math.max(10, 100 - (state.shown - 1) * 10)); };
     const wrongAfterAll = () => state.guesses.filter((g) => g.after).length;
     function end(won) {
       state.done = true;
@@ -635,7 +692,7 @@ GAMES.whoami = {
       const squares = clues.map((_, i) => (i < state.shown - 1 ? "x" : i === state.shown - 1 ? (state.won ? "g" : "r") : "#24382c"));
       return { title: `It was ${secret.n}`, score: state.won ? `${pts()}` : "0", scoreText: state.won ? `${pts()} points` : "0 points",
         squares, cols: 9, sub: state.won ? `Solved with ${plural(state.shown, "clue")}` : "Not solved",
-        text: `Football Brain, Who Am I?${mode === "daily" ? `, matchday ${day}` : ""}\n${state.won ? `Solved with ${plural(state.shown, "clue")}: ${pts()} points` : "Not solved"}\n${SITE_URL}` };
+        text: `Football Legacy, Who Am I?${mode === "daily" ? `, matchday ${day}` : ""}\n${state.won ? `Solved with ${plural(state.shown, "clue")}: ${pts()} points` : "Not solved"}\n${SITE_URL}` };
     }
     function draw() {
       gameTop("whoami", mode);
@@ -666,6 +723,7 @@ GAMES.whoami = {
 /* ================= HIGHER OR LOWER (endless) ================= */
 GAMES.higherlower = {
   title: "Higher or Lower", color: "var(--g-hl)", icon: I.updown, desc: "Who has more goals or games? Keep the run going as long as you can.",
+  howto: ["Two players: you see the first one's big-five league goals or games.", "Decide whether the second player has more or fewer.", "One wrong call ends the run. Your best run goes on the leaderboard."],
   status: () => `<span class="res part">Best ${store.data.best.hl || 0}</span>`,
   render() {
     const pool = S.players.filter((p) => p.id > 0 && p.fm >= 300 && p.a5 >= 60);
@@ -718,7 +776,7 @@ GAMES.higherlower = {
     function draw(okFlash) {
       app.innerHTML = "";
       app.append(practiceBar("higherlower"));
-      app.append(question("Higher or Lower", "var(--g-hl)", run.over ? `Run over at ${run.score}` : `Run: ${run.score}`, `Does the second player have more or fewer ${run.stat[1]} (1995/96 to 2024/25)? Best run: ${store.data.best.hl || 0}.`, "practice"));
+      app.append(question("Higher or Lower", "var(--g-hl)", run.over ? `Run over at ${run.score}` : `Run: ${run.score}`, `Does the second player have more or fewer ${run.stat[1]} (1995/96 to 2024/25)? Best run: ${store.data.best.hl || 0}.`, "endless"));
       const A = S.byId.get(run.a), B = S.byId.get(run.b);
       const k = run.stat[0];
       const box = h(`<div class="hl ${run.reveal ? (okFlash === false || run.over ? "bad" : "good") : ""}">${pcard(A, A[k], "")}<div class="hl-vs">vs</div>${pcard(B, run.reveal || run.over ? B[k] : "?", "mystery")}</div>`);
@@ -726,8 +784,8 @@ GAMES.higherlower = {
       if (run.over) {
         const pts = run.score;
         app.append(finalBanner(pts >= 10, pts, null, pts >= 10 ? "What a run" : "Run over", `${B.n} has ${B[k]} ${run.stat[1]}, ${A.n} has ${A[k]}.`));
-        const act = resultActions("higherlower", "practice", { title: `Higher or Lower run`, score: `${pts}`, scoreText: `${pts} in a row`, squares: Array(Math.min(pts, 33)).fill("g").concat(["r"]), cols: 11, sub: `Best run: ${store.data.best.hl || 0}`,
-          text: `Football Brain, Higher or Lower\nI got ${pts} in a row. Best: ${store.data.best.hl || 0}\n${SITE_URL}` }, null);
+        const act = resultActions("higherlower", "endless", { title: `Higher or Lower run`, score: `${pts}`, scoreText: `${pts} in a row`, squares: Array(Math.min(pts, 33)).fill("g").concat(["r"]), cols: 11, sub: `Best run: ${store.data.best.hl || 0}`,
+          text: `Football Legacy, Higher or Lower\nI got ${pts} in a row. Best: ${store.data.best.hl || 0}\n${SITE_URL}` }, null);
         act.append(button("Play again", I.shuffle, "", () => { GAMES.higherlower.run = null; GAMES.higherlower.render(); }));
         app.append(act);
       } else if (!run.reveal) {

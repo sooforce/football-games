@@ -1,8 +1,9 @@
-/* Football Brain core: helpers, storage, data, shared UI, profiles, badges, result cards, home and router.
+/* Football Legacy core: helpers, storage, data, shared UI, profiles, badges, result cards, home and router.
    Plain JavaScript, no build step. Games register themselves in GAMES (games.js). */
 "use strict";
 
 const SITE_URL = "https://sooforce.github.io/football-games/";
+const APP_NAME = "Football Legacy";
 const LAUNCH = new Date(2026, 11, 1); // matchday 1 = 1 Dec 2026 (local time)
 const TOP10_LIVES = 3;
 const LINEUP_TRIES = 6;
@@ -85,6 +86,14 @@ const I = {
   swords: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 17.5L3 6V3h3l11.5 11.5M13 19l6-6M16 16l4 4M19 21l2-2M9.5 17.5L21 6V3h-3L6.5 14.5M11 19l-6-6M8 16l-4 4M5 21l-2-2"/></svg>',
   bell: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg>',
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
+  trail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
+  kit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8.5 3L4 5 1.5 9l3 2.5L6 10.5V21h12V10.5l1.5 1 3-2.5L20 5l-4.5-2c-.7 1.6-2 2.5-3.5 2.5S9.2 4.6 8.5 3z"/><path d="M10 3.8V21M14 3.8V21"/></svg>',
+  draft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="7.5" r="1.4"/><circle cx="7.5" cy="12" r="1.4"/><circle cx="16.5" cy="12" r="1.4"/><circle cx="9" cy="16.5" r="1.4"/><circle cx="15" cy="16.5" r="1.4"/></svg>',
+  bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
+  star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
+  users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.5-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.5c2.5.2 4.4 1.9 5 4.5"/></svg>',
+  chat: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+  calendar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
 };
 const SHIRT = '<svg viewBox="0 0 50 46"><path class="shirt-body" stroke="rgba(0,0,0,.14)" stroke-width="1" d="M17 2 8 6 1 14l6 7 4-3v26h28V18l4 3 6-7-7-8-9-4c-2 4-5 6-8 6s-6-2-8-6z"/></svg>';
 const PITCH_LINES = '<svg class="lines" viewBox="0 0 68 90" preserveAspectRatio="none" fill="none" stroke="rgba(255,255,255,.5)" stroke-width=".5"><rect x="2" y="2" width="64" height="86"/><path d="M14 88V72h40v16M25 88v-5h18v5"/><path d="M27 72a8 8 0 0 0 14 0"/><path d="M25 2a9 9 0 0 0 18 0"/><circle cx="34" cy="77.5" r=".6" fill="rgba(255,255,255,.6)"/></svg>';
@@ -97,6 +106,9 @@ const store = {
     try { this.data = JSON.parse(localStorage.getItem(this.key)) || {}; } catch (e) { this.data = {}; }
     for (const k of ["daily", "stats", "badges", "best"]) this.data[k] = this.data[k] || {};
     this.data.diff = this.data.diff || 2;
+    if (this.data.coins == null) this.data.coins = 30;
+    this.data.seen = this.data.seen || {};
+    this.data.leagues = this.data.leagues || [];
     if (!this.data.device) this.data.device = Math.random().toString(36).slice(2) + Date.now().toString(36);
     this.save();
     return this.data;
@@ -137,6 +149,11 @@ async function loadData() {
   }
   S.top10 = t10;
   S.lineups = lu;
+  // Careers and transfer trails load in the background so the first screen appears sooner.
+  S.extraReady = fetch("data/extra.json").then((r) => r.json()).then((ex) => {
+    for (const [id, e] of Object.entries(ex)) { const p = S.byId.get(+id); if (p) Object.assign(p, e); }
+    S.extraLoaded = true;
+  }).catch(() => { S.extraLoaded = false; });
   S.secrets = hc.secrets.filter((id) => S.byId.has(id));
   S.grids = gr;
 }
@@ -145,6 +162,71 @@ function puzzleIndex(order, day) {
   return order[(((day - 1) % n) + n) % n];
 }
 const clubName = (id) => S.clubs[id] || "Unknown club";
+/** Runs fn now if careers and transfers have loaded, otherwise after they do. */
+function withExtra(fn) {
+  if (S.extraLoaded) return fn();
+  app.innerHTML = `<div class="loading">Loading player careers…</div>`;
+  S.extraReady.then(() => { if (S.extraLoaded) fn(); else app.innerHTML = `<div class="loading">Couldn't load player careers. Check your connection.</div>`; });
+}
+
+/* ---------- coins ---------- */
+function updateCoins(bump) {
+  const pill = $("#coinPill");
+  if (!pill) return;
+  $("span", pill).textContent = store.data.coins;
+  if (bump) { pill.classList.remove("bump"); void pill.offsetWidth; pill.classList.add("bump"); }
+}
+function addCoins(n, why) {
+  if (n <= 0) return;
+  store.data.coins += n;
+  store.save();
+  updateCoins(true);
+  if (why) setTimeout(() => toast(`+${n} coins: ${why}`, "good"), 500);
+}
+/** Spends coins if the player has enough. Returns true when spent. */
+function spendCoins(n) {
+  if (store.data.coins < n) { toast(`You need ${n} coins. Win daily puzzles to earn more.`, "bad"); return false; }
+  store.data.coins -= n;
+  store.save();
+  updateCoins(true);
+  return true;
+}
+function coinButton(label, cost, fn) {
+  const b = h(`<button class="btn coin"><i></i><span>${esc(label)} (${cost})</span></button>`);
+  b.onclick = () => { if (spendCoins(cost)) fn(); };
+  return b;
+}
+
+/* ---------- tutorials ---------- */
+function showTutorial(key) {
+  const g = GAMES[key];
+  if (!g || !g.howto) return;
+  let i = 0;
+  store.data.seen[key] = true;
+  store.save();
+  const { el, close } = sheet(`<div class="head"><div><h2>How to play ${esc(g.title)}</h2></div><button class="close" aria-label="Close">${I.close}</button></div><div class="tut"></div>`);
+  function paint() {
+    $(".tut", el).innerHTML = `<div class="howto-step" style="--game:${g.color}"><div class="big">${g.icon}</div><p>${esc(g.howto[i])}</p></div>
+      <div class="steps-dots">${g.howto.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+      <div class="actions" style="justify-content:center"><button class="btn quiet" data-skip>Skip</button><button class="btn primary" data-next>${i < g.howto.length - 1 ? "Next" : "Let's play"}</button></div>`;
+    $("[data-skip]", el).onclick = close;
+    $("[data-next]", el).onclick = () => { if (i < g.howto.length - 1) { i++; paint(); } else close(); };
+  }
+  paint();
+}
+
+/* ---------- weekly themes ---------- */
+const THEMES = [
+  { name: "Premier League week", desc: "Today's Top 10 lists come from the Premier League.", test: /Premier League|Arsenal|Chelsea|Liverpool|Manchester|Tottenham/ },
+  { name: "Champions League week", desc: "Today's Top 10 lists come from the Champions League.", test: /Champions League/ },
+  { name: "La Liga week", desc: "Today's Top 10 lists come from La Liga.", test: /La Liga|Real Madrid|Barcelona|Atlético/ },
+  { name: "Transfer week", desc: "Record fees, big signings and big sales in Top 10.", test: /transfer|signings|sales/i },
+  { name: "Serie A week", desc: "Today's Top 10 lists come from Serie A.", test: /Serie A|Juventus|Milan|Inter|Napoli|Roma/ },
+  { name: "Bundesliga week", desc: "Today's Top 10 lists come from the Bundesliga.", test: /Bundesliga|Bayern|Dortmund/ },
+  { name: "Ligue 1 week", desc: "Today's Top 10 lists come from Ligue 1.", test: /Ligue 1|Paris/ },
+];
+const weekNumber = (day = dayNumber()) => Math.floor((day - 1) / 7) + 1;
+const currentTheme = () => THEMES[(weekNumber() - 1) % THEMES.length];
 
 /* ---------- difficulty (Practice only) ---------- */
 const DIFF = { 1: "Easy", 2: "Normal", 3: "Hard" };
@@ -270,11 +352,17 @@ function gameTop(game, mode) {
     app.append(practiceBar(game));
     const b = challengeBanner(game);
     if (b) app.append(b);
+    const c = PR[game] && PR[game].challenge;
+    if (c && c.room && window.ONLINE) app.append(window.ONLINE.liveStrip(c.room));
   }
 }
 function question(game, color, title, sub, mode) {
-  const kicker = mode === "daily" ? `${game}, matchday ${dayNumber()}` : `${game}, practice`;
-  return h(`<header class="question" style="--game:${color}"><div class="kicker">${esc(kicker)}</div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</header>`);
+  const key = Object.keys(GAMES).find((k) => GAMES[k].title === game);
+  const kicker = mode === "daily" ? `${game}, matchday ${dayNumber()}` : mode === "weekly" ? `${game}, week ${weekNumber()}` : mode === "endless" ? game : `${game}, practice`;
+  const el = h(`<header class="question" style="--game:${color}"><div class="kicker"><span>${esc(kicker)}</span>${key && GAMES[key].howto ? `<button class="help" aria-label="How to play">?</button>` : ""}</div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</header>`);
+  const hb = $(".help", el);
+  if (hb) hb.onclick = () => showTutorial(key);
+  return el;
 }
 function finalBanner(won, score, outOf, title, text, profileId) {
   const el = h(`<div class="final ${won ? "win" : "loss"}"><div class="score">${score}${outOf ? `<small>/${outOf}</small>` : ""}</div><div><b>${esc(title)}</b><span>${esc(text)}</span>${profileId ? `<button class="linkbtn" data-prof="${profileId}">View player profile</button>` : ""}</div></div>`);
@@ -286,7 +374,22 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  return h(`<p class="foot">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}"><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. The game counts visits and plays anonymously; no personal data is stored.</p></div>`);
+  $("[data-feedback]", el).onclick = () => openFeedback();
+  return el;
+}
+function openFeedback() {
+  const { el, close } = sheet(`<div class="head"><div><h2>Report a problem</h2><p>A wrong answer, a bug, or an idea. It goes straight to the team.</p></div><button class="close" aria-label="Close">${I.close}</button></div>
+    <form class="fb" style="margin-top:14px"><label class="field"><span>What happened?</span><textarea maxlength="1000" required placeholder="e.g. Top 10 says X scored 20 goals but it was 22"></textarea></label>
+    <button class="btn primary" type="submit"><span>Send</span></button></form>`);
+  $("form", el).onsubmit = async (e) => {
+    e.preventDefault();
+    const msg = $("textarea", el).value.trim();
+    if (!msg) return;
+    const ok = window.ONLINE ? await window.ONLINE.feedback(msg, location.hash || "#/") : false;
+    close();
+    toast(ok ? "Thanks, your message was sent" : "Couldn't send. Check your connection.", ok ? "good" : "bad");
+  };
 }
 function sheet(html, onClose) {
   const modal = $("#modal");
@@ -339,6 +442,13 @@ const BADGES = [
   ["full_card", "Full card", "Finish every daily puzzle on one matchday"],
   ["challenger", "Challenger", "Send a challenge to a friend"],
   ["h2h_win", "Derby winner", "Win a head-to-head"],
+  ["weekly_win", "Weekly hero", "Win a weekly challenge"],
+  ["speedster", "Speedster", "Name 8 or more in Speed Top 10"],
+  ["kit_master", "Kit master", "Get all 10 right in Kit Quiz"],
+  ["draft_genius", "Director of football", "Score 95% or more in Draft"],
+  ["trail_blazer", "Follow the money", "Solve a Transfer Trail with only the fees showing"],
+  ["league_founder", "Chairman", "Start a friends league"],
+  ["monthly_champ", "Player of the month", "Finish a month top of the leaderboard"],
 ];
 function award(id) {
   if (store.data.badges[id]) return;
@@ -349,10 +459,11 @@ function award(id) {
 }
 
 /* ---------- finishing a daily puzzle ---------- */
-const DAILY_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami"];
+const DAILY_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "draft"];
 /** Records a finished daily puzzle: stats, streak badges, online leaderboard. */
 function finishDaily(game, day, won, pts) {
   const st = store.record(game, day, won);
+  addCoins(Math.round(pts / 10) + (won ? 5 : 0), won ? "puzzle won" : "puzzle played");
   const state = store.daily(game, day);
   if (state) { state.pts = pts; store.setDaily(game, day, state); }
   if (won) award("first_win");
@@ -362,6 +473,19 @@ function finishDaily(game, day, won, pts) {
   if (DAILY_GAMES.every((g) => (store.daily(g, day) || {}).done)) award("full_card");
   if (window.ONLINE) { window.ONLINE.submit(game, day, pts, won); window.ONLINE.track("finish", game); }
 }
+/** Sends running progress to a live head-to-head room (practice puzzles opened from a room link). */
+function liveProgress(game, pts) {
+  const c = PR[game] && PR[game].challenge;
+  if (c && c.room && window.ONLINE) window.ONLINE.live(c.room, pts);
+}
+/** Records a finished weekly challenge. */
+function finishWeekly(won, pts) {
+  const week = weekNumber();
+  store.record("weekly", week, won);
+  addCoins(won ? 30 : Math.round(pts / 10), won ? "weekly challenge won" : "weekly challenge played");
+  if (won) award("weekly_win");
+  if (window.ONLINE) { window.ONLINE.submit("weekly", (week - 1) * 7 + 1, pts, won); window.ONLINE.track("finish", "weekly"); }
+}
 /** Practice results only count for head-to-head rooms. */
 function finishPractice(game, pts) {
   if (window.ONLINE) window.ONLINE.track("finish", game);
@@ -370,113 +494,90 @@ function finishPractice(game, pts) {
 }
 
 /* ---------- animated result card (image) ---------- */
-const CARD_COLORS = { g: "#2fa463", y: "#f2c230", r: "#d3263a", x: "#56685c", s: "#f2c230" };
+const CARD_COLORS = { g: "#5ac521", y: "#f2c230", r: "#e5384a", x: "#3a463e", s: "#f2c230" };
+let wordmarkImg = null;
+function loadWordmark() {
+  if (wordmarkImg) return Promise.resolve(wordmarkImg);
+  return new Promise((res) => { const im = new Image(); im.onload = () => { wordmarkImg = im; res(im); }; im.onerror = () => res(null); im.src = "icons/wordmark.png"; });
+}
 /**
- * Shows the result as an image card that animates in, ready to share as a picture.
- * opts: { game, title, score, sub, squares: ["g"|"y"|"r"|"x"...], cols }
+ * Shows the result as a branded image card that animates in, ready to share as a picture.
+ * opts: { game, mode, title, score, sub, squares: ["g"|"y"|"r"|"x"|hex...], cols, text }
  */
 async function showCard(opts) {
   const g = GAMES[opts.game];
   const W = 1080, H = 1350;
-  const { el, close } = sheet(`<div class="head"><div><h2>Your result card</h2><p>Share it as a picture.</p></div><button class="close" aria-label="Close">${I.close}</button></div>
-    <div class="cardwrap"><canvas width="${W}" height="${H}"></canvas></div>
-    <div class="actions" style="justify-content:center"></div>`);
+  const { el } = sheet(`<div class="head"><div><h2>Your result card</h2><p>Share it as a picture.</p></div><button class="close" aria-label="Close">${I.close}</button></div>
+    <div class="cardwrap"><canvas width="${W}" height="${H}"></canvas></div><div class="actions" style="justify-content:center"></div>`);
   const cv = $("canvas", el);
   const ctx = cv.getContext("2d");
-  try { await Promise.all(["800 100px 'Barlow Condensed'", "600 40px 'Barlow'", "400 40px 'Barlow'"].map((f) => document.fonts.load(f))); } catch (e) { /* fallback fonts */ }
+  const accent = getComputedStyle(document.documentElement).getPropertyValue(g.color.replace(/var\((.*)\)/, "$1")).trim() || "#5ac521";
+  try { await document.fonts.load("800 100px Archivo"); } catch (e) { /* fallback */ }
+  const logo = await loadWordmark();
+  const wide = (px, weight = 800) => { ctx.font = `${weight} ${px}px Archivo, sans-serif`; if ("fontStretch" in ctx) ctx.fontStretch = "expanded"; };
+  const normal = (px, weight = 500) => { ctx.font = `${weight} ${px}px Archivo, sans-serif`; if ("fontStretch" in ctx) ctx.fontStretch = "normal"; };
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const t0 = performance.now();
   const dur = reduce ? 1 : 1400;
+  const ease = (x) => 1 - Math.pow(1 - x, 3);
   function draw(t) {
     const k = Math.min(1, (t - t0) / dur);
-    const ease = (x) => 1 - Math.pow(1 - x, 3);
-    // Pitch background
-    ctx.fillStyle = "#10281c";
+    ctx.fillStyle = "#050705";
     ctx.fillRect(0, 0, W, H);
-    for (let i = 0; i < 9; i++) { ctx.fillStyle = i % 2 ? "#12301f" : "#10281c"; ctx.fillRect(0, i * 150, W, 150); }
-    ctx.strokeStyle = "rgba(255,255,255,.08)";
-    ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.arc(W / 2, H + 40, 260, Math.PI, 0); ctx.stroke();
-    ctx.strokeRect(40, 40, W - 80, H - 80);
-    // Header
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 54px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-    ctx.fillText("Football Brain", 90, 140);
-    ctx.fillStyle = g.color;
-    ctx.fillRect(90, 175, 10, 70);
-    ctx.font = "800 64px 'Barlow Condensed', 'Arial Narrow', sans-serif";
-    ctx.fillText(g.title, 120, 232);
-    ctx.fillStyle = "rgba(255,255,255,.65)";
-    ctx.font = "400 36px 'Barlow', sans-serif";
-    ctx.fillText(opts.mode === "daily" ? `Matchday ${dayNumber()}` : "Practice", 120, 290);
-    // Big score, counting up
-    ctx.fillStyle = "#ffffff";
-    ctx.font = "800 300px 'Barlow Condensed', 'Arial Narrow', sans-serif";
+    const glow = ctx.createRadialGradient(W / 2, 0, 50, W / 2, 0, 900);
+    glow.addColorStop(0, "rgba(90,197,33,.30)"); glow.addColorStop(1, "rgba(90,197,33,0)");
+    ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = "rgba(90,197,33,.25)"; ctx.lineWidth = 3; ctx.strokeRect(36, 36, W - 72, H - 72);
+    if (logo) { const lw = 560, lh = lw * logo.height / logo.width; ctx.drawImage(logo, (W - lw) / 2, 90, lw, lh); }
+    ctx.fillStyle = accent; ctx.fillRect(90, 330, 8, 64);
+    ctx.fillStyle = "#f3f6f3"; wide(54); ctx.fillText(g.title, 118, 382);
+    ctx.fillStyle = "rgba(243,246,243,.6)"; normal(34);
+    ctx.fillText(opts.mode === "daily" ? `Matchday ${dayNumber()}` : opts.mode === "weekly" ? `Week ${weekNumber()}` : opts.mode === "endless" ? "Endless" : "Practice", 118, 436);
     const sc = String(opts.score);
     const m = sc.match(/^(\d+)(.*)$/);
     const shown = m ? Math.round(+m[1] * ease(Math.min(1, k * 1.4))) + m[2] : sc;
-    ctx.fillText(shown, 90, 610);
-    // Title lines (wrapped)
-    ctx.font = "600 44px 'Barlow', sans-serif";
-    ctx.fillStyle = "#e8f0ea";
+    const grad = ctx.createLinearGradient(0, 470, 0, 700);
+    grad.addColorStop(0, "#8fe33a"); grad.addColorStop(1, "#2f9e16");
+    ctx.fillStyle = grad; wide(250, 900); ctx.fillText(shown, 84, 700);
+    ctx.fillStyle = "#e8efe9"; normal(42, 600);
     const words = String(opts.title || "").split(" ");
-    let line = "", y = 700;
+    let line = "", y = 790;
     for (const w of words) {
-      if (ctx.measureText(line + w).width > W - 180) { ctx.fillText(line, 90, y); line = ""; y += 58; if (y > 820) break; }
+      if (ctx.measureText(line + w).width > W - 180) { ctx.fillText(line, 90, y); line = ""; y += 56; if (y > 900) break; }
       line += w + " ";
     }
-    if (y <= 820) ctx.fillText(line, 90, y);
-    // Squares pop in one after another
+    if (y <= 900) ctx.fillText(line, 90, y);
     const sq = opts.squares || [];
     const cols = opts.cols || Math.min(sq.length, 11);
-    const size = Math.min(78, Math.floor((W - 180 - (cols - 1) * 14) / cols));
+    const size = Math.min(76, Math.floor((W - 180 - (cols - 1) * 14) / cols));
     sq.forEach((c, i) => {
       const local = Math.max(0, Math.min(1, (k * (sq.length + 6) - i) / 6));
       if (local <= 0) return;
       const s = size * ease(local);
       const col = i % cols, row = Math.floor(i / cols);
       const x = 90 + col * (size + 14) + (size - s) / 2;
-      const yy = 900 + row * (size + 14) + (size - s) / 2;
+      const yy = 960 + row * (size + 14) + (size - s) / 2;
       ctx.fillStyle = CARD_COLORS[c] || c;
-      ctx.beginPath();
-      ctx.roundRect ? ctx.roundRect(x, yy, s, s, 12) : ctx.rect(x, yy, s, s);
-      ctx.fill();
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x, yy, s, s, 14) : ctx.rect(x, yy, s, s); ctx.fill();
     });
-    if (opts.sub) {
-      ctx.fillStyle = "rgba(255,255,255,.75)";
-      ctx.font = "400 36px 'Barlow', sans-serif";
-      ctx.fillText(opts.sub, 90, 1180);
-    }
-    ctx.fillStyle = "#f2c230";
-    ctx.font = "600 34px 'Barlow', sans-serif";
-    ctx.fillText("sooforce.github.io/football-games", 90, 1250);
+    if (opts.sub) { ctx.fillStyle = "rgba(243,246,243,.72)"; normal(34); ctx.fillText(opts.sub, 90, 1200); }
+    ctx.fillStyle = "#8fe33a"; normal(32, 700); ctx.fillText("sooforce.github.io/football-games", 90, 1262);
     if (k < 1) requestAnimationFrame(draw);
   }
   requestAnimationFrame(draw);
   const acts = $(".actions", el);
   acts.append(button("Share image", I.image, "primary", () => shareCanvas(cv, `${g.title} result`)));
   acts.append(button("Share as text", I.share, "", () => share(opts.text)));
-  return close;
 }
 function shareCanvas(cv, title) {
   const dataUrl = cv.toDataURL("image/png");
-  try {
-    if (window.AndroidBridge && window.AndroidBridge.shareImage) return window.AndroidBridge.shareImage(dataUrl.split(",")[1], title);
-  } catch (e) { /* fall through */ }
+  try { if (window.AndroidBridge && window.AndroidBridge.shareImage) return window.AndroidBridge.shareImage(dataUrl.split(",")[1], title); } catch (e) { /* fall through */ }
   cv.toBlob((blob) => {
-    const file = new File([blob], "football-brain.png", { type: "image/png" });
-    if (navigator.canShare && navigator.canShare({ files: [file] })) {
-      navigator.share({ files: [file], title }).catch(() => {});
-    } else {
-      const a = document.createElement("a");
-      a.href = dataUrl;
-      a.download = "football-brain.png";
-      a.click();
-      toast("Image saved");
-    }
+    const file = new File([blob], "football-legacy.png", { type: "image/png" });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) navigator.share({ files: [file], title }).catch(() => {});
+    else { const a = document.createElement("a"); a.href = dataUrl; a.download = "football-legacy.png"; a.click(); toast("Image saved"); }
   });
 }
-/** Buttons shown under every finished puzzle. */
 function resultActions(game, mode, card, practiceKey) {
   const act = h(`<div class="actions"></div>`);
   act.append(button("Share result", I.share, "primary", () => showCard({ ...card, game, mode })));
@@ -485,29 +586,37 @@ function resultActions(game, mode, card, practiceKey) {
 }
 
 /* ================= HOME ================= */
+function fixture(id, day) {
+  const g = GAMES[id];
+  return `<a class="fixture" href="#/${id}" style="--game:${g.color}"><span class="ico">${g.icon}</span>
+    <span><h2>${esc(g.title)}</h2><p>${esc(g.desc)}</p></span>${g.status ? g.status(day) : ""}</a>`;
+}
 function renderHome() {
   const day = dayNumber();
   const today = new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long" });
+  const theme = currentTheme();
   app.innerHTML = "";
   const head = h(`<section class="matchday" aria-label="Matchday ${day}"><div class="num">${day}</div>
-      <div><div class="word">Matchday</div><div class="date">${today}</div><div class="next">New puzzles in <span>${countdownText()}</span></div></div></section>`);
+    <div><div class="word">Matchday</div><div class="date">${today}</div><div class="next">New puzzles in <span>${countdownText()}</span></div></div></section>`);
   app.append(head);
   startCountdown($(".next span", head));
   const done = DAILY_GAMES.filter((g) => (store.daily(g, day) || {}).done).length;
-  app.append(h(`<div class="progress"><div class="bar"><i style="width:${(done / DAILY_GAMES.length) * 100}%"></i></div><span>${done} of ${DAILY_GAMES.length} daily puzzles done</span></div>`));
-  const nav = h(`<nav class="fixtures"></nav>`);
-  for (const id of [...DAILY_GAMES, "higherlower"]) {
-    const g = GAMES[id];
-    nav.append(h(`<a class="fixture" href="#/${id}"><span class="ico" style="background:${g.color}">${g.icon}</span>
-      <span><h2>${esc(g.title)}</h2><p>${esc(g.desc)}</p></span>${g.status ? g.status(day) : ""}</a>`));
-  }
-  app.append(h(`<h3 class="section">Daily puzzles and endless mode</h3>`));
-  app.append(nav);
+  app.append(h(`<div class="progress"><div class="bar"><i style="width:${(done / DAILY_GAMES.length) * 100}%"></i></div><span>${done} of ${DAILY_GAMES.length} done today</span></div>`));
+  app.append(h(`<div class="theme">${I.calendar}<div><b>${esc(theme.name)}</b><span>${esc(theme.desc)}</span></div></div>`));
+  app.append(h(`<h3 class="section">Today's puzzles</h3>`));
+  app.append(h(`<nav class="fixtures">${DAILY_GAMES.map((id) => fixture(id, day)).join("")}</nav>`));
+  app.append(h(`<h3 class="section">Weekly challenge</h3>`));
+  app.append(h(`<nav class="fixtures">${fixture("weekly", day)}</nav>`));
+  app.append(h(`<h3 class="section">Endless</h3>`));
+  app.append(h(`<nav class="fixtures">${fixture("higherlower", day)}${fixture("speed", day)}</nav>`));
   app.append(h(`<h3 class="section">Play with others</h3>`));
   app.append(h(`<nav class="tiles">
     <a class="tile-link" href="#/leaderboard">${I.trophy}<b>Leaderboard</b><span>Today and this week</span></a>
+    <a class="tile-link" href="#/leagues">${I.users}<b>Friends leagues</b><span>Your own table</span></a>
     <a class="tile-link" href="#/h2h">${I.swords}<b>Head-to-head</b><span>Same puzzle, live</span></a>
+    <a class="tile-link" href="#/halloffame">${I.star}<b>Hall of fame</b><span>Monthly champions</span></a>
     <a class="tile-link" href="#/badges">${I.badge}<b>Badges</b><span>${Object.keys(store.data.badges).length} of ${BADGES.length}</span></a>
+    <a class="tile-link" href="#/profile">${I.user}<b>Profile</b><span>${store.data.nick ? esc(store.data.nick) : "Set a nickname"}</span></a>
   </nav>`));
   app.append(footer());
 }
@@ -534,28 +643,39 @@ function startCountdown(el) {
   }, 1000);
 }
 
-/* ================= STATS, BADGES, SETTINGS ================= */
-function renderStats() {
+/* ================= PROFILE (stats, settings) ================= */
+function renderProfile() {
   app.innerHTML = "";
-  app.append(h(`<h1 class="page-title">Your record</h1>`));
-  app.append(h(`<p class="note">Daily puzzles only, saved on this device.</p>`));
+  const nick = store.data.nick;
   const today = dayNumber();
-  for (const g of DAILY_GAMES) {
-    const st = store.stat(g);
+  const stats = DAILY_GAMES.map((g) => [g, store.stat(g)]);
+  const played = stats.reduce((a, [, s]) => a + s.played, 0);
+  const wins = stats.reduce((a, [, s]) => a + s.wins, 0);
+  const fav = stats.slice().sort((a, b) => b[1].played - a[1].played)[0];
+  const bestStreak = Math.max(0, ...stats.map(([, s]) => s.best));
+  const initials = (nick || "?").split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
+  app.append(h(`<section class="profile-hero"><div class="avatar">${esc(initials)}</div><div><h1>${esc(nick || "Guest player")}</h1>
+    <p>${plural(Object.keys(store.data.badges).length, "badge")}, ${store.data.coins} coins${fav && fav[1].played ? `, favourite: ${esc(GAMES[fav[0]].title)}` : ""}</p></div></section>`));
+  app.append(h(`<section class="statblock"><h2>Career totals</h2><div class="statgrid">
+    <div><b>${played}</b><span>Daily played</span></div><div><b>${wins}</b><span>Wins</span></div>
+    <div><b>${bestStreak}</b><span>Best streak</span></div><div><b>${store.data.best.hl || 0}</b><span>Best H/L run</span></div></div></section>`));
+  app.append(settingsBlock());
+  app.append(h(`<div class="actions"><a class="btn" href="#/badges">${I.badge}<span>Badges</span></a><a class="btn" href="#/leagues">${I.users}<span>Leagues</span></a><a class="btn" href="#/halloffame">${I.star}<span>Hall of fame</span></a></div>`));
+  app.append(h(`<h3 class="section">Game by game</h3>`));
+  for (const [g, st] of stats) {
     const pct = st.played ? Math.round((100 * st.wins) / st.played) : 0;
     const streak = st.lastWin === today || st.lastWin === today - 1 ? st.streak : 0;
     app.append(h(`<section class="statblock" style="--game:${GAMES[g].color}"><h2><i></i>${esc(GAMES[g].title)}</h2><div class="statgrid">
-      <div><b>${st.played}</b><span>Played</span></div><div><b>${pct}%</b><span>Won</span></div>
-      <div><b>${streak}</b><span>Streak</span></div><div><b>${st.best}</b><span>Best streak</span></div></div></section>`));
+      <div><b>${st.played}</b><span>Played</span></div><div><b>${pct}%</b><span>Won</span></div><div><b>${streak}</b><span>Streak</span></div><div><b>${st.best}</b><span>Best</span></div></div></section>`));
   }
-  app.append(h(`<section class="statblock" style="--game:${GAMES.higherlower.color}"><h2><i></i>Higher or Lower</h2><div class="statgrid">
-    <div><b>${store.data.best.hl || 0}</b><span>Best run</span></div><div><b>${store.data.best.hlGames || 0}</b><span>Runs played</span></div><div></div><div></div></div></section>`));
-  app.append(settingsBlock());
+  const sp = store.data.best.speed || 0, wk = store.stat("weekly");
+  app.append(h(`<section class="statblock" style="--game:var(--g-speed)"><h2><i></i>Endless and weekly</h2><div class="statgrid">
+    <div><b>${store.data.best.hl || 0}</b><span>Higher/Lower best</span></div><div><b>${sp}</b><span>Speed best</span></div><div><b>${wk.played}</b><span>Weeklies played</span></div><div><b>${wk.wins}</b><span>Weeklies won</span></div></div></section>`));
   app.append(footer());
 }
 function settingsBlock() {
   const el = h(`<section class="statblock settings"><h2>Settings</h2>
-    <label class="field"><span>Nickname for leaderboards and challenges</span><input type="text" maxlength="16" placeholder="Choose a nickname" value="${esc(store.data.nick || "")}"></label>
+    <label class="field"><span>Nickname for leaderboards, leagues and challenges</span><input type="text" maxlength="16" placeholder="Choose a nickname" value="${esc(store.data.nick || "")}"></label>
     <div class="reminder" hidden><label class="toggle"><input type="checkbox"><span>Daily reminder</span></label><input type="time" value="${esc(store.data.remindAt || "09:00")}"></div>
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);
   const nick = $("input[type=text]", el);
@@ -569,8 +689,7 @@ function settingsBlock() {
   if (window.AndroidBridge && window.AndroidBridge.setReminder) {
     const box = $(".reminder", el);
     box.hidden = false;
-    const cb = $("input[type=checkbox]", box);
-    const tm = $("input[type=time]", box);
+    const cb = $("input[type=checkbox]", box), tm = $("input[type=time]", box);
     cb.checked = !!store.data.remind;
     const apply = () => {
       store.data.remind = cb.checked;
@@ -584,11 +703,12 @@ function settingsBlock() {
     tm.addEventListener("change", () => { if (cb.checked) apply(); });
   }
   $("[data-reset]", el).onclick = () => {
-    if (!confirm("Delete all your stats, streaks and badges on this device?")) return;
-    const nickname = store.data.nick, device = store.data.device;
-    store.data = { nick: nickname, device };
+    if (!confirm("Delete all your stats, streaks, coins and badges on this device?")) return;
+    const { nick: n, device, leagues } = store.data;
+    store.data = { nick: n, device, leagues };
     store.save();
     store.load();
+    updateCoins();
     toast("Progress reset");
     route();
   };
@@ -608,8 +728,11 @@ function renderBadges() {
 }
 
 /* ================= ROUTER ================= */
+const ONLINE_PAGES = ["leaderboard", "h2h", "usage", "leagues", "halloffame"];
 function route() {
   clearInterval(tickTimer);
+  if (window.ONLINE) window.ONLINE.stopTimers();
+  if (window._gameTimer) { clearInterval(window._gameTimer); window._gameTimer = null; }
   $("#toast").hidden = true;
   const modal = $("#modal");
   modal.hidden = true;
@@ -620,23 +743,24 @@ function route() {
   const mode = parts[1] === "practice" ? "practice" : "daily";
   $("#backBtn").hidden = page === "";
   window.scrollTo(0, 0);
+  updateCoins();
   if (GAMES[page]) {
     GAMES[page].render(mode, parts);
     if (window.ONLINE) window.ONLINE.track("start", page);
-  }
-  else if (page === "stats") renderStats();
+    if (!store.data.seen[page] && GAMES[page].howto) setTimeout(() => showTutorial(page), 250);
+  } else if (page === "stats" || page === "profile") renderProfile();
   else if (page === "badges") renderBadges();
-  else if ((page === "leaderboard" || page === "h2h" || page === "usage") && window.ONLINE) window.ONLINE.render(page, parts);
+  else if (ONLINE_PAGES.includes(page) && window.ONLINE) window.ONLINE.render(page, parts);
   else renderHome();
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
   $("#backBtn").innerHTML = I.back;
-  $("#statsBtn").innerHTML = I.stats;
+  $("#statsBtn").innerHTML = I.user;
   $("#backBtn").onclick = () => (location.hash = "#/");
-  $("#statsBtn").onclick = () => (location.hash = "#/stats");
   window.addEventListener("hashchange", route);
   store.load();
+  updateCoins();
   try {
     await loadData();
     route();

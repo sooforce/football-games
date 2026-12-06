@@ -3,24 +3,53 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#edf1ea" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#0b1811" media="(prefers-color-scheme: dark)">
-  <meta name="description" content="Daily football puzzles for fans with real ball knowledge: Top 10, Line-Up, Hot &amp; Cold, Career Path, Grid, Who Am I and Higher or Lower.">
-  <title>Football Brain</title>
+  <title>Football Legacy: daily football puzzles for real fans</title>
+  <meta name="description" content="Daily football quiz games: Top 10, Line-Up, Hot & Cold, Career Path, Grid, Who Am I, Transfer Trail, Kit Quiz, Draft and more. Leaderboards, friends leagues and head-to-head.">
+  <meta name="theme-color" content="#050705">
+  <meta name="color-scheme" content="dark">
+  <link rel="canonical" href="https://sooforce.github.io/football-games/">
+  <meta name="robots" content="index, follow">
+
+  <!-- Share previews (WhatsApp, Facebook, X, iMessage) -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Football Legacy">
+  <meta property="og:title" content="Football Legacy: daily football puzzles">
+  <meta property="og:description" content="Name the top 10, rebuild famous line-ups, find the secret player. New puzzles every day.">
+  <meta property="og:url" content="https://sooforce.github.io/football-games/">
+  <meta property="og:image" content="https://sooforce.github.io/football-games/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Football Legacy logo">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Football Legacy: daily football puzzles">
+  <meta name="twitter:description" content="Name the top 10, rebuild famous line-ups, find the secret player. New puzzles every day.">
+  <meta name="twitter:image" content="https://sooforce.github.io/football-games/og-image.png">
+
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="preload" href="fonts/barlow-condensed-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="icons/favicon-48.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Football Legacy">
+  <link rel="preload" href="fonts/archivo-latin-wdth-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
+  <script type="application/ld+json">
+  {"@context": "https://schema.org", "@type": "WebApplication", "name": "Football Legacy", "url": "https://sooforce.github.io/football-games/",
+   "applicationCategory": "GameApplication", "operatingSystem": "Web, Android", "description": "Daily football quiz games for real fans.",
+   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "image": "https://sooforce.github.io/football-games/og-image.png"}
+  </script>
 </head>
 <body>
   <header class="topbar">
-    <button class="icon-btn" id="backBtn" aria-label="Back to today's puzzles" hidden></button>
-    <a href="#/" class="brand"><img class="mark" src="icons/icon-192.png" alt="">Football Brain</a>
-    <button class="icon-btn" id="statsBtn" aria-label="Your record"></button>
+    <button class="icon-btn" id="backBtn" aria-label="Back to the home screen" hidden></button>
+    <a href="#/" class="brand" aria-label="Football Legacy home"><img src="icons/wordmark.png" alt="Football Legacy" width="270" height="34"></a>
+    <a href="#/profile" class="coins" id="coinPill" aria-label="Your coins"><i></i><span>0</span></a>
+    <a href="#/profile" class="icon-btn" id="statsBtn" aria-label="Your profile"></a>
   </header>
   <main id="app">
-    <div class="loading">Loading…</div>
+    <div class="splash"><img src="icons/wordmark.png" alt=""><div class="spin" aria-label="Loading"></div></div>
+    <noscript><p>Football Legacy is a daily football quiz with games like Top 10, Line-Up, Hot &amp; Cold, Career Path and Grid. Turn on JavaScript to play.</p></noscript>
   </main>
   <div id="toast" class="toast" hidden></div>
   <div id="modal" class="modal" hidden></div>
@@ -28,6 +57,7 @@
   <script src="config.js"></script>
   <script src="core.js"></script>
   <script src="games.js"></script>
+  <script src="games2.js"></script>
   <script src="online.js"></script>
 </body>
 </html>

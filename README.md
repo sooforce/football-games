@@ -1,4 +1,4 @@
-# Football Brain ⚽🧠
+# Football Legacy
 
 Daily football puzzles for people with real ball knowledge. Focused on European football, mostly the last 30 years.
 
@@ -7,7 +7,7 @@ Daily football puzzles for people with real ball knowledge. Focused on European 
 
 ## Games
 
-Daily puzzles (the same for everyone, new at midnight) plus unlimited Practice with Easy, Normal and Hard:
+Nine daily puzzles (the same for everyone, new at midnight), a weekly challenge, two endless modes, and unlimited Practice with Easy, Normal and Hard:
 
 - **Top 10:** name the top 10 of a list (scorers, appearances, club records, record transfers, lists by nationality). 3 wrong answers and you're sent off.
 - **Line-Up:** rebuild a famous starting XI, guessing each surname Wordle-style.
@@ -15,9 +15,13 @@ Daily puzzles (the same for everyone, new at midnight) plus unlimited Practice w
 - **Career Path:** guess the player from his clubs, revealed one at a time.
 - **Grid:** 3×3 squares, each needing a player who played for both clubs (or club and country).
 - **Who Am I?:** clues appear one by one, and fewer clues means more points.
-- **Higher or Lower:** endless runs comparing career goals and games.
+- **Transfer Trail:** guess the player from his transfer fees.
+- **Kit Quiz:** name the club from its home colours and founding year.
+- **Draft:** build the best XI within a budget, priced at peak market values.
+- **Weekly challenge:** one hard Top 10 all week.
+- **Higher or Lower** and **Speed Top 10** (60 seconds): endless runs.
 
-Also: player profiles after every answer, 15 badges, challenge-a-friend links, animated result cards to share as images, daily and weekly leaderboards, live head-to-head rooms, and a daily reminder notification in the Android app.
+Also: themed weeks, coins and a hint shop, tutorials, a profile page, friends leagues, a monthly hall of fame, live head-to-head progress, a feedback button, player profiles after every answer, 15 badges, challenge-a-friend links, animated result cards to share as images, daily and weekly leaderboards, live head-to-head rooms, and a daily reminder notification in the Android app.
 
 ## Online features
 

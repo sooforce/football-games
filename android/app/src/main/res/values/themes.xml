@@ -1,10 +1,10 @@
 <resources>
-    <style name="Theme.FootballBrain" parent="android:Theme.Material.Light.NoActionBar">
-        <item name="android:windowBackground">@color/bg</item>
+    <style name="Theme.FootballBrain" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@drawable/splash_background</item>
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/bg</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightStatusBar">false</item>
     </style>
-    <color name="bg">#EDF1EA</color>
-    <color name="icon_bg">#0F1A14</color>
+    <color name="bg">#050705</color>
+    <color name="icon_bg">#050705</color>
 </resources>
