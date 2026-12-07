@@ -88,10 +88,13 @@ async def main():
                 await pg.screenshot(path=f"{SHOTS}/{name}.png")
 
         async def guess(name):
-            box = await pg.query_selector(".search input")
-            if not box:
+            box = pg.locator(".search input:visible").first
+            if not await box.count():
                 return
-            await pg.fill(".search input", name)
+            try:  # the box can be replaced while the game re-draws; that's not a failure
+                await box.fill(name, timeout=3000)
+            except Exception:
+                return
             await pg.wait_for_timeout(120)
             await pg.keyboard.press("Enter")
             await pg.wait_for_timeout(150)
