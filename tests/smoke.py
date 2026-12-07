@@ -174,7 +174,7 @@ async def main():
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")
         await pg.wait_for_timeout(800)
-        check("198.51.100.7" in await pg.inner_text("#app") and await pg.locator(".admin-item").count() == 0, "admin on an unapproved network sees no admin data")
+        check("Access not granted" in await pg.inner_text("#app") and "198.51.100.7" not in await pg.inner_text("#app") and await pg.locator(".admin-item").count() == 0, "admin on an unapproved network sees no admin data")
         await shot("admin-network")
         IS_ADMIN["v"] = False
         await pg.goto(BASE + "#/")
