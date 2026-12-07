@@ -747,8 +747,8 @@ function renderBadges() {
 }
 
 /* ================= ROUTER ================= */
-const ONLINE_PAGES = ["leaderboard", "h2h", "usage", "leagues", "halloffame"];
-const INFO_PAGES = { about: () => renderAbout(), privacy: () => renderPrivacy(), terms: () => renderTerms(), admin: (parts) => renderAdmin(parts[1]) };
+const ONLINE_PAGES = ["leaderboard", "h2h", "leagues", "halloffame"];
+const INFO_PAGES = { about: () => renderAbout(), privacy: () => renderPrivacy(), terms: () => renderTerms(), admin: (parts) => openAdmin(parts[1]) };
 const calmMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function route() {
   if (document.startViewTransition && !calmMotion() && route._ready) {

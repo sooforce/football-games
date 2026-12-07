@@ -235,3 +235,38 @@ const ACCOUNT = (function () {
   window.addEventListener("unhandledrejection", (e) => { const r = e.reason || {}; report(r.message || String(r), r.stack); });
   window.reportError = report;
 })();
+
+/* ---------- admin gate ----------
+   The admin tools (admin.js) are not part of the app. They are fetched only after the database
+   confirms the admin email on an approved network, and the database re-checks every request. */
+async function openAdmin(tab) {
+  app.innerHTML = "";
+  if (!ACCOUNT.user()) {
+    app.append(h(`<h1 class="page-title">Sign in</h1>`));
+    app.append(ACCOUNT.block());
+    return;
+  }
+  app.innerHTML = skeletonPage();
+  let st = null;
+  try { st = await ACCOUNT.api("rpc/admin_opened", { method: "POST", body: "{}" }); } catch (e) { st = null; }
+  if (!location.hash.startsWith("#/admin")) return;
+  if (!st || st.admin !== true) { location.replace("#/"); return; }
+  if (st.ip_ok !== true) {
+    app.innerHTML = "";
+    const el = h(`<div><h1 class="page-title">Access not granted</h1><div class="actions left"><button class="btn quiet small"><span>Sign out</span></button></div></div>`);
+    $("button", el).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
+    app.append(el);
+    return;
+  }
+  if (!window.ADMIN) {
+    try {
+      await new Promise((ok, fail) => {
+        const sc = document.createElement("script");
+        sc.src = `admin.js?v=${encodeURIComponent(APP_VERSION)}`;
+        sc.onload = ok; sc.onerror = fail;
+        document.head.append(sc);
+      });
+    } catch (e) { app.innerHTML = `<div class="loading">Couldn't open this page. Check your connection.</div>`; return; }
+  }
+  if (location.hash.startsWith("#/admin")) window.ADMIN.render(tab);
+}

@@ -1,41 +1,25 @@
-/* Football Legacy admin (private): read feedback, see most-reported puzzles and errors, hide nicknames.
-   Open #/admin and sign in with an email listed in the admins table. Access is enforced by the database. */
+/* Football Legacy admin tools. This file is only downloaded after the database has confirmed
+   the signed-in email is the admin and the network is approved (see openAdmin in account.js).
+   Every action is also checked by the database, so this code grants nothing by itself. */
 "use strict";
 
-async function renderAdmin(tab = "reports") {
-  app.innerHTML = "";
-  if (!ACCOUNT.user()) {
-    // Neutral sign-in screen: nothing here says this is an admin page.
-    app.append(h(`<h1 class="page-title">Sign in</h1>`));
-    app.append(ACCOUNT.block());
-    return;
-  }
-  app.innerHTML = skeletonPage();
-  let st = null;
-  try { st = await ACCOUNT.api("rpc/admin_status", { method: "POST", body: "{}" }); } catch (e) { st = null; }
-  if (!location.hash.startsWith("#/admin")) return; // the player moved on while we checked
-  if (!st || st.admin !== true) { location.replace("#/"); return; } // not an admin: behave like an unknown page
-  app.innerHTML = "";
-  if (st.ip_ok !== true) {
-    const el = h(`<div><h1 class="page-title">Access not granted</h1><div class="actions left"><button class="btn quiet small"><span>Sign out</span></button></div></div>`);
-    $("button", el).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
-    app.append(el);
-    return;
-  }
-  const head = h(`<div class="admin-head"><h1 class="page-title">Admin</h1><button class="btn quiet small"><span>Sign out</span></button></div>`);
-  $("button", head).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
-  app.append(head);
-  const tabs = [["reports", "Reports"], ["feedback", "Feedback"], ["players", "Nicknames"], ["errors", "Errors"]];
-  if (!tabs.some(([k]) => k === tab)) tab = "reports";
-  const seg = h(`<div class="seg">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`);
-  seg.onclick = (e) => { const b = e.target.closest("button"); if (b) renderAdmin(b.dataset.t); };
-  app.append(seg);
-  const box = h(`<div class="admin-box">${skeletonRows(5)}</div>`);
-  app.append(box);
-  armAdminTimeout();
-  try { await ADMIN_TABS[tab](box); }
-  catch (e) { box.innerHTML = `<p class="note">Couldn't load this. Check your connection and try again.</p>`; }
-}
+window.ADMIN = {
+  render(tab = "reports") {
+    app.innerHTML = "";
+    const head = h(`<div class="admin-head"><h1 class="page-title">Admin</h1><button class="btn quiet small"><span>Sign out</span></button></div>`);
+    $("button", head).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
+    app.append(head);
+    const tabs = [["reports", "Reports"], ["feedback", "Feedback"], ["usage", "Usage"], ["leagues", "Leagues"], ["players", "Nicknames"], ["errors", "Errors"]];
+    if (!tabs.some(([k]) => k === tab)) tab = "reports";
+    const seg = h(`<div class="seg admin-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`);
+    seg.onclick = (e) => { const b = e.target.closest("button"); if (b) history.replaceState(null, "", `#/admin/${b.dataset.t}`), ADMIN.render(b.dataset.t); };
+    app.append(seg);
+    const box = h(`<div class="admin-box">${skeletonRows(5)}</div>`);
+    app.append(box);
+    armAdminTimeout();
+    ADMIN_TABS[tab](box).catch(() => { box.innerHTML = `<p class="note">Couldn't load this. Check your connection and try again.</p>`; });
+  },
+};
 
 /* Leave the admin screen after 15 minutes without activity, so an unattended phone doesn't stay open on it. */
 function armAdminTimeout() {
@@ -57,6 +41,107 @@ const puzzleName = (page) => {
 };
 
 const ADMIN_TABS = {
+  async usage(body) {
+    body.innerHTML = `<p class="note">Anonymous counts from the website and the Android app. A player is one device. Only admins can see this.</p>${skeletonRows(4)}`;
+    const intro = body.firstElementChild;
+    const today = dayNumber();
+    {
+      const [daily, games] = await Promise.all([
+        ACCOUNT.api(`usage_daily?select=*&day=gte.${today - 29}&order=day.asc`),
+        ACCOUNT.api(`usage_games?select=*&day=gte.${today - 6}`),
+      ]);
+      body.innerHTML = "";
+      body.append(intro);
+      const byDay = new Map((daily || []).map((r) => [r.day, r]));
+      const t = byDay.get(today) || { visitors: 0, app_visitors: 0, opens: 0, finishes: 0 };
+      const last7 = (daily || []).filter((r) => r.day > today - 7);
+      const sum = (rows, k) => rows.reduce((a, r) => a + (r[k] || 0), 0);
+      body.append(h(`<section class="statblock"><h2>Today, matchday ${today}</h2><div class="statgrid">
+        <div><b>${t.visitors}</b><span>Players</span></div><div><b>${t.app_visitors}</b><span>On the app</span></div>
+        <div><b>${t.opens}</b><span>Games opened</span></div><div><b>${t.finishes}</b><span>Games finished</span></div></div></section>`));
+      body.append(h(`<section class="statblock"><h2>Last 7 days</h2><div class="statgrid">
+        <div><b>${sum(last7, "visitors")}</b><span>Player-days</span></div><div><b>${sum(last7, "app_visitors")}</b><span>On the app</span></div>
+        <div><b>${sum(last7, "opens")}</b><span>Games opened</span></div><div><b>${sum(last7, "finishes")}</b><span>Games finished</span></div></div></section>`));
+
+      // Players per day, last 30 days: one series, so one colour and no legend.
+      const days = [];
+      for (let d = Math.max(1, today - 29); d <= today; d++) days.push({ d, v: (byDay.get(d) || {}).visitors || 0 });
+      const max = Math.max(1, ...days.map((x) => x.v));
+      const chart = h(`<section class="statblock"><h2>Players per day</h2><p class="note" style="margin:-6px 0 10px">Up to the last 30 days. Tap a bar for the number.</p>
+        <div class="ubars" style="grid-template-columns:repeat(${days.length},1fr)" role="img" aria-label="Players per day for the last 30 days, highest ${max}">
+          ${days.map((x) => `<button class="ubar" style="--v:${x.v / max}" title="Matchday ${x.d}: ${x.v} ${x.v === 1 ? "player" : "players"}" aria-label="Matchday ${x.d}: ${x.v} players"><i></i></button>`).join("")}
+        </div><div class="uaxis"><span>Matchday ${Math.max(1, today - 29)}</span><span>${max} max</span><span>Today</span></div><div class="utip" aria-live="polite"></div></section>`);
+      const tip = $(".utip", chart);
+      chart.addEventListener("click", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+      chart.addEventListener("mouseover", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+      body.append(chart);
+
+      // Games, last 7 days, as a table (a few numbers per game read best as rows).
+      const agg = new Map();
+      for (const r of games || []) {
+        const a = agg.get(r.game) || { opens: 0, finishes: 0, players: 0 };
+        a.opens += r.opens; a.finishes += r.finishes; a.players += r.players;
+        agg.set(r.game, a);
+      }
+      const rows = [...agg.entries()].filter(([g]) => GAMES[g]).sort((a, b) => b[1].players - a[1].players);
+      body.append(h(`<section class="statblock"><h2>Games, last 7 days</h2>
+        <table class="utable"><thead><tr><th>Game</th><th>Players</th><th>Opened</th><th>Finished</th></tr></thead><tbody>
+        ${rows.length ? rows.map(([g, a]) => `<tr><td>${esc(GAMES[g].title)}</td><td>${a.players}</td><td>${a.opens}</td><td>${a.finishes}</td></tr>`).join("") : `<tr><td colspan="4" class="muted">No plays yet.</td></tr>`}
+        </tbody></table><p class="note">Players are added up day by day. Opened counts once per game per visit; finished counts every completed puzzle, practice included, and every Higher or Lower run.</p></section>`));
+    }
+  },
+  async leagues(box) {
+    const leagues = await ACCOUNT.api("leagues?select=code,name,created_at,league_members(count)&order=created_at.desc&limit=500");
+    box.innerHTML = "";
+    const search = h(`<label class="field"><span>Find a league by name or code</span><input type="search" placeholder="Type part of a name"></label>`);
+    const list = h(`<div></div>`);
+    box.append(search, list);
+    const rpc = (fn, args) => ACCOUNT.api(`rpc/${fn}`, { method: "POST", body: JSON.stringify(args) });
+    const draw = () => {
+      const q = fold($("input", search).value);
+      list.innerHTML = "";
+      const rows = leagues.filter((l) => !q || fold(l.name).includes(q) || fold(l.code).includes(q))
+        .sort((a, b) => nickAllowed(a.name) - nickAllowed(b.name)).slice(0, 80);
+      if (!rows.length) list.innerHTML = `<p class="note">No leagues match.</p>`;
+      for (const l of rows) {
+        const n = (l.league_members && l.league_members[0] && l.league_members[0].count) || 0;
+        const bad = !nickAllowed(l.name);
+        const el = h(`<section class="statblock admin-item ${bad ? "flagged" : ""}"><h2>${esc(l.name)} <span class="pill">${esc(l.code)}</span> <span class="pill">${plural(n, "member")}</span>${bad ? ' <span class="pill bad">bad name</span>' : ""}</h2>
+          <div class="actions left"><button class="btn quiet small" data-a="members"><span>Members</span></button><button class="btn quiet small" data-a="rename"><span>Rename</span></button><button class="btn quiet small" data-a="delete"><span>Delete league</span></button></div><div class="members"></div></section>`);
+        el.querySelectorAll("[data-a]").forEach((b) => (b.onclick = async () => {
+          try {
+            if (b.dataset.a === "rename") {
+              const name = (prompt("New league name (up to 24 characters):", l.name) || "").trim().slice(0, 24);
+              if (!name || name === l.name) return;
+              if (!nickAllowed(name)) return toast("That name isn't allowed", "bad");
+              await rpc("admin_rename_league", { p_code: l.code, p_name: name });
+              l.name = name; toast("League renamed", "good"); draw();
+            } else if (b.dataset.a === "delete") {
+              if (!confirm(`Delete "${l.name}" (${l.code}) and remove all ${n} members? This can't be undone.`)) return;
+              await rpc("admin_delete_league", { p_code: l.code });
+              leagues.splice(leagues.indexOf(l), 1); toast("League deleted", "good"); draw();
+            } else {
+              const box2 = $(".members", el);
+              const mem = await ACCOUNT.api(`league_members?select=id,nick,created_at&code=eq.${encodeURIComponent(l.code)}&order=created_at.asc`);
+              box2.innerHTML = mem.length ? "" : `<p class="note">No members.</p>`;
+              for (const m of mem) {
+                const row = h(`<div class="admin-row"><span>${esc(m.nick)}${nickAllowed(m.nick) ? "" : ' <span class="pill bad">bad name</span>'}</span><button class="btn quiet small"><span>Remove</span></button></div>`);
+                $("button", row).onclick = async () => {
+                  if (!confirm(`Remove ${m.nick} from ${l.name}?`)) return;
+                  try { await rpc("admin_remove_member", { p_id: m.id }); row.remove(); toast("Member removed", "good"); }
+                  catch (e) { toast("Couldn't remove them. Try again.", "bad"); }
+                };
+                box2.append(row);
+              }
+            }
+          } catch (e) { toast("That didn't work. Check your connection and try again.", "bad"); }
+        }));
+        list.append(el);
+      }
+    };
+    $("input", search).oninput = draw;
+    draw();
+  },
   async reports(box) {
     const rows = await ACCOUNT.api("feedback?select=id,created_at,message,page,day,nick&order=created_at.desc&limit=1000");
     const groups = new Map();

@@ -50,13 +50,17 @@ async def fake_db(route):
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
-    if "rpc/admin_status" in u:
-        body = {"admin": True, "ip_ok": True, "ips": ["203.0.113.9"]} if IS_ADMIN["v"] == True else {"admin": True, "ip_ok": False, "ips": ["198.51.100.7"]} if IS_ADMIN["v"] == "ip" else {"admin": False}
+    if "rpc/admin_opened" in u:
+        body = {"admin": True, "ip_ok": True} if IS_ADMIN["v"] == True else {"admin": True, "ip_ok": False} if IS_ADMIN["v"] == "ip" else {"admin": False}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
     if req.method in ("POST", "DELETE"):
         return await route.fulfill(status=201, body="")
     body = []
-    if "leagues?code=eq" in u:
+    if "leagues?select=code" in u:
+        body = [{"code": "ABCDE", "name": "Office League", "created_at": "2026-12-06T10:00:00Z", "league_members": [{"count": 2}]}, {"code": "FGHIJ", "name": "sh1t league", "created_at": "2026-12-06T10:00:00Z", "league_members": [{"count": 1}]}]
+    elif "usage_daily" in u:
+        body = [{"day": 6, "visitors": 12, "app_visitors": 4, "opens": 30, "finishes": 22}]
+    elif "leagues?code=eq" in u:
         body = [{"code": "ABCDE", "name": "Office League", "owner": "x"}]
     elif "league_members?code=eq" in u:
         body = [{"device": "dev1", "nick": "Andreas"}, {"device": "dev2", "nick": "Marios"}]
@@ -150,6 +154,9 @@ async def main():
             check(await pg.locator("#app h1").count() > 0, f"{r}: page renders")
             await shot(r.replace("/", "-"))
 
+        await pg.goto(BASE + "#/usage")
+        await pg.wait_for_timeout(500)
+        check(await pg.locator(".ubars").count() == 0, "usage stats are not public")
         print("Nickname filter")
         await pg.goto(BASE + "#/profile")
         await pg.fill(".settings input[type=text]", "sh1tface")
@@ -173,17 +180,31 @@ async def main():
         await pg.wait_for_selector(".admin-item", timeout=5000)
         check(await pg.locator(".admin-item.flagged").count() == 1, "puzzle reported twice is flagged")
         await shot("admin")
+        for t in ["usage", "leagues", "feedback", "players", "errors"]:
+            await pg.click(f".seg button[data-t={t}]")
+            await pg.wait_for_timeout(500)
+            check(await pg.locator(".admin-box .skel-list").count() == 0, f"admin {t} tab loads")
+            if t == "leagues":
+                check(await pg.locator(".admin-item.flagged").count() == 1, "league with a bad name is flagged")
+            await shot("admin-" + t)
         IS_ADMIN["v"] = "ip"
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")
         await pg.wait_for_timeout(800)
-        check("Access not granted" in await pg.inner_text("#app") and "198.51.100.7" not in await pg.inner_text("#app") and await pg.locator(".admin-item").count() == 0, "admin on an unapproved network sees no admin data")
+        check("Access not granted" in await pg.inner_text("#app") and await pg.locator(".admin-item").count() == 0, "admin on an unapproved network sees no admin data")
         await shot("admin-network")
         IS_ADMIN["v"] = False
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")
         await pg.wait_for_timeout(800)
         check(await pg.evaluate("location.hash") == "#/" and await pg.locator(".fixtures").count() >= 1, "non-admins are sent home without hints")
+        p2 = await ctx.new_page()
+        loaded = []
+        p2.on("request", lambda r: loaded.append(r.url) if "admin.js" in r.url else None)
+        await p2.goto(BASE + "#/admin")
+        await p2.wait_for_timeout(1200)
+        check(not loaded and await p2.evaluate("typeof window.ADMIN") == "undefined", "admin tools are never downloaded for non-admins")
+        await p2.close()
 
         print("What's new and offline notice")
         await pg.evaluate("store.data.lastVersion = '0.1'; store.save()")
