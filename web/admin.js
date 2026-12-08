@@ -21,17 +21,30 @@ window.ADMIN = {
   },
 };
 
-/* Leave the admin screen after 15 minutes without activity, so an unattended phone doesn't stay open on it. */
+/* The admin session ends after 5 minutes without activity: the player is signed out on this device
+   and on the server, and has to sign in with a new email code to come back. */
 function armAdminTimeout() {
   if (armAdminTimeout.on) return;
   armAdminTimeout.on = true;
-  let last = Date.now();
-  const touch = () => (last = Date.now());
-  ["pointerdown", "keydown", "scroll"].forEach((ev) => addEventListener(ev, touch, { passive: true }));
-  const t = setInterval(() => {
-    if (!location.hash.startsWith("#/admin")) { clearInterval(t); armAdminTimeout.on = false; return; }
-    if (Date.now() - last > 15 * 60 * 1000) { clearInterval(t); armAdminTimeout.on = false; app.innerHTML = ""; location.replace("#/"); }
-  }, 30000);
+  let stamped = 0;
+  const touch = () => { if (Date.now() - stamped > 5000) { stamped = Date.now(); markAdminActive(); } };
+  const events = ["pointerdown", "keydown", "scroll", "touchstart"];
+  const stop = () => { clearInterval(t); document.removeEventListener("visibilitychange", check); events.forEach((ev) => removeEventListener(ev, touch)); armAdminTimeout.on = false; };
+  const check = () => {
+    if (!location.hash.startsWith("#/admin")) return stop();
+    let last = 0;
+    try { last = Number(localStorage.getItem(ADMIN_ACTIVE_KEY)) || 0; } catch (e) { /* ignore */ }
+    if (Date.now() - last > ADMIN_IDLE_MS) {
+      stop();
+      app.innerHTML = "";
+      ACCOUNT.signOut();
+      location.replace("#/");
+      setTimeout(() => toast("Signed out after 5 minutes without activity", "", 3500), 300);
+    }
+  };
+  events.forEach((ev) => addEventListener(ev, touch, { passive: true }));
+  document.addEventListener("visibilitychange", check); // phones pause timers while locked; check on return
+  const t = setInterval(check, 10000);
 }
 
 const when = (iso) => new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

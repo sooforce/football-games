@@ -15,6 +15,10 @@ function cleanNick(v) {
   return v;
 }
 
+const ADMIN_ACTIVE_KEY = "football-legacy:admin-active";
+const ADMIN_IDLE_MS = 5 * 60 * 1000;
+function markAdminActive() { try { localStorage.setItem(ADMIN_ACTIVE_KEY, String(Date.now())); } catch (e) { /* ignore */ } }
+
 const ACCOUNT = (function () {
   const cfg = window.FB_CONFIG || {};
   const enabled = !!(cfg.supabaseUrl && cfg.supabaseKey);
@@ -130,7 +134,13 @@ const ACCOUNT = (function () {
       return true;
     } catch (e) { pulling = false; return false; }
   }
-  function signOut() { clearTimeout(pushTimer); saveSession(null); }
+  function signOut() {
+    clearTimeout(pushTimer);
+    // End the session on the server too, so its refresh token can't be reused.
+    if (session && session.access) fetch(`${cfg.supabaseUrl}/auth/v1/logout`, { method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${session.access}` } }).catch(() => {});
+    saveSession(null);
+    try { localStorage.removeItem(ADMIN_ACTIVE_KEY); } catch (e) { /* ignore */ }
+  }
   async function deleteAccount() {
     await api("rpc/delete_my_account", { method: "POST", body: "{}" });
     signOut();
@@ -237,10 +247,14 @@ const ACCOUNT = (function () {
 })();
 
 /* ---------- admin gate ----------
+   An admin session ends after 5 minutes without activity on the admin page (see admin.js).
    The admin tools (admin.js) are not part of the app. They are fetched only after the database
    confirms the admin email on an approved network, and the database re-checks every request. */
 async function openAdmin(tab) {
   app.innerHTML = "";
+  let last = 0;
+  try { last = Number(localStorage.getItem(ADMIN_ACTIVE_KEY)) || 0; } catch (e) { /* ignore */ }
+  if (ACCOUNT.user() && last && Date.now() - last > ADMIN_IDLE_MS) ACCOUNT.signOut(); // came back after the session expired
   if (!ACCOUNT.user()) {
     app.append(h(`<h1 class="page-title">Sign in</h1>`));
     app.append(ACCOUNT.block());
@@ -268,5 +282,5 @@ async function openAdmin(tab) {
       });
     } catch (e) { app.innerHTML = `<div class="loading">Couldn't open this page. Check your connection.</div>`; return; }
   }
-  if (location.hash.startsWith("#/admin")) window.ADMIN.render(tab);
+  if (location.hash.startsWith("#/admin")) { markAdminActive(); window.ADMIN.render(tab); }
 }

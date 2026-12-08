@@ -187,6 +187,17 @@ async def main():
             if t == "leagues":
                 check(await pg.locator(".admin-item.flagged").count() == 1, "league with a bad name is flagged")
             await shot("admin-" + t)
+        await pg.evaluate("localStorage.setItem('football-legacy:admin-active', String(Date.now() - 6 * 60 * 1000))")
+        await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+        await pg.wait_for_timeout(600)
+        check(await pg.evaluate("location.hash") == "#/" and await pg.evaluate("ACCOUNT.user()") is None, "admin session ends after 5 idle minutes")
+        await pg.goto(BASE + "#/profile")
+        await pg.fill(".account input[type=email]", "fan@example.com")
+        await pg.click(".account button[type=submit]")
+        await pg.wait_for_selector(".account input[inputmode=numeric]")
+        await pg.fill(".account input[inputmode=numeric]", "123456")
+        await pg.click(".account button[type=submit]")
+        await pg.wait_for_timeout(800)
         IS_ADMIN["v"] = "ip"
         await pg.goto(BASE + "#/")
         await pg.goto(BASE + "#/admin")
