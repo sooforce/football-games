@@ -90,7 +90,6 @@ const I = {
   user: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4.5-6 8-6s7 2 8 6"/></svg>',
   trail: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l3-7 4 14 3-7h4"/></svg>',
   kit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M8.5 3L4 5 1.5 9l3 2.5L6 10.5V21h12V10.5l1.5 1 3-2.5L20 5l-4.5-2c-.7 1.6-2 2.5-3.5 2.5S9.2 4.6 8.5 3z"/><path d="M10 3.8V21M14 3.8V21"/></svg>',
-  draft: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="12" cy="7.5" r="1.4"/><circle cx="7.5" cy="12" r="1.4"/><circle cx="16.5" cy="12" r="1.4"/><circle cx="9" cy="16.5" r="1.4"/><circle cx="15" cy="16.5" r="1.4"/></svg>',
   bolt: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2L4 14h7l-1 8 9-12h-7z"/></svg>',
   star: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>',
   users: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.5-5.5 6.5-5.5s5.7 2 6.5 5.5"/><circle cx="17" cy="9" r="2.8"/><path d="M16.5 14.5c2.5.2 4.4 1.9 5 4.5"/></svg>',
@@ -456,7 +455,6 @@ const BADGES = [
   ["weekly_win", "Weekly hero", "Win a weekly challenge"],
   ["speedster", "Speedster", "Name 8 or more in Speed Top 10"],
   ["kit_master", "Kit master", "Get all 10 right in Kit Quiz"],
-  ["draft_genius", "Director of football", "Score 95% or more in Draft"],
   ["trail_blazer", "Follow the money", "Solve a Transfer Trail with only the fees showing"],
   ["league_founder", "Chairman", "Start a friends league"],
   ["monthly_champ", "Player of the month", "Finish a month top of the leaderboard"],
@@ -470,7 +468,7 @@ function award(id) {
 }
 
 /* ---------- finishing a daily puzzle ---------- */
-const DAILY_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "draft"];
+const DAILY_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits"];
 /** Records a finished daily puzzle: stats, streak badges, online leaderboard. */
 function finishDaily(game, day, won, pts) {
   const st = store.record(game, day, won);

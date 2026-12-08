@@ -8,6 +8,9 @@ const CHANGELOG = [
     "Your nickname is now yours: sign in to reserve it, and use it on your phone and computer.",
     "Guests can still play everything, and appear as a guest name like Guest 1234.",
     "Get the Android app straight from the website.",
+    "Line-Up: typing a name no longer makes the screen jump.",
+    "Grid: only the world's biggest clubs, with at most one other strong club per grid.",
+    "Draft has been retired so we can focus on the other games.",
   ]],
   ["2.2", "December 2026", [
     "Sign in with your email to keep your progress, coins and streaks on every device.",
@@ -18,7 +21,7 @@ const CHANGELOG = [
   ]],
   ["2.1", "December 2026", [
     "Football Legacy: a brand new look.",
-    "New games: Transfer Trail, Kit Quiz, Draft, Speed Top 10 and the Weekly challenge.",
+    "New games: Transfer Trail, Kit Quiz, Speed Top 10 and the Weekly challenge.",
     "Coins and hints, friends leagues, the hall of fame and live head-to-head.",
   ]],
 ];

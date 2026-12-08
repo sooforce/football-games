@@ -111,7 +111,7 @@ async def main():
         print("Home")
         await pg.goto(BASE + "#/")
         await pg.wait_for_selector(".fixtures", timeout=15000)
-        check(await pg.locator(".fixture").count() >= 9, "home lists the daily games")
+        check(await pg.locator(".fixture").count() >= 8 and await pg.locator(".fixture[href*='draft']").count() == 0, "home lists the daily games, without Draft")
         check(await pg.locator(".appcard a[href$='FootballLegacy.apk']").count() == 1, "website offers the Android app")
         await shot("home")
 
@@ -127,12 +127,16 @@ async def main():
         await pg.click("text=Reveal an answer")
         await guess("Pepe Reina")
         check(await pg.locator(".table .found").count() >= 1, "top10: reveal fills an answer")
-        for g in ["lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "draft", "weekly", "higherlower", "speed"]:
+        for g in ["lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "weekly", "higherlower", "speed"]:
             await pg.goto(BASE + "#/" + g)
             await pg.wait_for_selector(".question, .final", timeout=10000)
             if g == "lineup":
                 await pg.click(".pl >> nth=4")
                 await pg.wait_for_selector(".sheet")
+                await pg.evaluate("window._sheet = document.querySelector('#modal .sheet')")
+                for k in "ABC":
+                    await pg.keyboard.press(k)
+                check(await pg.evaluate("document.querySelector('#modal .sheet') === window._sheet && document.querySelectorAll('#modal .tile.f').length === 3"), "line-up: typing updates the same sheet (no jump)")
                 await pg.click(".sheet .close")
             elif g in ("hotcold", "career", "whoami", "transfer", "grid"):
                 for n in ["Modric", "Kroos", "Kane"]:
@@ -140,9 +144,6 @@ async def main():
             elif g == "kits":
                 await pg.click(".option >> nth=0")
                 await pg.wait_for_timeout(1400)
-            elif g == "draft":
-                for i in range(11):
-                    await pg.click(f".slot >> nth={i} >> .pick >> nth=2")
             elif g == "speed":
                 await pg.click("text=Start the clock")
                 await guess("Kane")

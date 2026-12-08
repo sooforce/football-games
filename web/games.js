@@ -221,7 +221,7 @@ GAMES.lineup = {
       const p = LU.xi[i];
       const ans = answers[i];
       const tries = state.tries[i];
-      let cur = "", revealRow = -1;
+      let cur = "", revealRow = -1, typed = false;
       const modal = $("#modal");
       const tile = Math.max(18, Math.min(44, Math.floor((Math.min(window.innerWidth, 560) - 32) / ans.length) - 5));
       function keyColors() {
@@ -235,14 +235,14 @@ GAMES.lineup = {
         for (let r = 0; r < LINEUP_TRIES; r++) {
           let cells = "";
           if (r < tries.length) { const sc = scoreWord(tries[r], ans); for (let j = 0; j < ans.length; j++) cells += `<div class="tile ${sc[j]}">${tries[r][j]}</div>`; }
-          else if (r === tries.length && st === "open") for (let j = 0; j < ans.length; j++) cells += `<div class="tile ${cur[j] ? "f" : ""}">${cur[j] || ""}</div>`;
+          else if (r === tries.length && st === "open") for (let j = 0; j < ans.length; j++) cells += `<div class="tile ${cur[j] ? "f" : ""}${typed && j === cur.length - 1 ? " pop" : ""}">${cur[j] || ""}</div>`;
           else for (let j = 0; j < ans.length; j++) cells += `<div class="tile"></div>`;
           rows.push(`<div class="wr${r === revealRow ? " reveal" : ""}">${cells}</div>`);
         }
         const kc = keyColors();
         const krow = (letters) => [...letters].map((c) => `<button data-k="${c}" class="${kc[c] || ""}">${c}</button>`).join("");
         const one = !p.name.trim().includes(" ");
-        modal.innerHTML = `<div class="sheet" role="dialog" aria-modal="true"><div class="grab"></div>
+        const body = `<div class="grab"></div>
           <div class="head">${shirt(p.num, "", POS_SHORT[p.pos])}<div><h2>${flagOf(p.country)} ${esc(countryName(p.country))}</h2><p>${esc(p.pos)}. ${one ? "Known by one name" : "Surname"}, ${ans.length} letters.</p></div>
             <button class="close" aria-label="Close">${I.close}</button></div>
           <div class="board" style="--tile:${tile}px">${rows.join("")}</div>
@@ -251,11 +251,16 @@ GAMES.lineup = {
           <div class="legend"><span><i style="background:var(--pitch)"></i>Right spot</span><span><i style="background:var(--yellow)"></i>In the name</span><span><i style="background:#7d8d83"></i>Not in it</span></div>
           <div class="kb"><div class="kr">${krow("QWERTYUIOP")}</div><div class="kr">${krow("ASDFGHJKL")}</div>
             <div class="kr"><button class="wide" data-k="ENTER">Enter</button>${krow("ZXCVBNM")}<button class="wide" data-k="BACK" aria-label="Delete">${I.bksp}</button></div></div>
-          <div class="actions" style="justify-content:center"><button class="btn coin" data-k="HINT"><i></i><span>Reveal a letter (10)</span></button><button class="btn quiet" data-k="GIVEUP">${I.flag}<span>Reveal this player</span></button></div>`}</div>`;
+          <div class="actions" style="justify-content:center"><button class="btn coin" data-k="HINT"><i></i><span>Reveal a letter (10)</span></button><button class="btn quiet" data-k="GIVEUP">${I.flag}<span>Reveal this player</span></button></div>`}`;
+        // Update the open sheet in place: re-creating it on every key replayed its slide-in animation.
+        const open = $(".sheet", modal);
+        if (open) open.innerHTML = body;
+        else modal.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${body}</div>`;
       }
       function press(k) {
         if (state.status[i] !== "open") return;
         revealRow = -1;
+        typed = /^[A-Z]$/.test(k);
         if (k === "BACK") cur = cur.slice(0, -1);
         else if (k === "ENTER") {
           if (cur.length !== ans.length) { $(`.board .wr:nth-child(${tries.length + 1})`, modal)?.classList.add("shake"); toast(`The name has ${ans.length} letters`); return; }
@@ -302,6 +307,7 @@ GAMES.lineup = {
       if (window._modalKey) document.removeEventListener("keydown", window._modalKey);
       window._modalKey = onKey;
       document.addEventListener("keydown", onKey);
+      modal.innerHTML = "";
       modal.hidden = false;
       paint();
     }
@@ -545,7 +551,11 @@ GAMES.grid = {
     const all = S.grids.grids;
     const fresh = () => ({ cells: Array(9).fill(null), left: 9, wrong: [], done: false, won: false });
     let idx, state;
-    if (mode === "daily") { idx = puzzleIndex(S.grids.order, day); state = store.daily("grid", day) || fresh(); }
+    if (mode === "daily") {
+      const L = S.grids.legacy; // matchdays already under way keep their original grid
+      idx = L && day <= L.until ? L.idx : puzzleIndex(S.grids.order, day);
+      state = store.daily("grid", day) || fresh();
+    }
     else {
       const P = practice("grid", (d) => { const ok = all.map((g, i) => [g, i]).filter(([g]) => g.d === d); return (ok.length ? ok : all.map((g, i) => [g, i]))[rand(ok.length || all.length)][1]; });
       idx = +P.key;

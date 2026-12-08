@@ -86,14 +86,14 @@
   }
 
   /* ---------- head-to-head ---------- */
-  const H2H_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "draft"];
+  const H2H_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits"];
   function pickPuzzle(game) {
     if (game === "top10") { const ok = S.top10.lists.map((l, i) => [l, i]).filter(([l]) => (l.d ?? 1) <= 2); return ok[rand(ok.length)][1]; }
     if (game === "lineup") { const ok = S.lineups.lineups.map((l, i) => [l, i]).filter(([l]) => l.d <= 2); return ok[rand(ok.length)][1]; }
     if (game === "grid") { const ok = S.grids.grids.map((g, i) => [g, i]).filter(([g]) => g.d <= 2); return ok[rand(ok.length)][1]; }
     if (game === "career") { const pool = careerPool(2); return pool[rand(pool.length)]; }
     if (game === "transfer") { const pool = S.extraLoaded ? trailPool(2) : []; return pool.length ? pool[rand(pool.length)] : secretPool(2)[0]; }
-    if (game === "kits" || game === "draft") return 1 + rand(100000);
+    if (game === "kits") return 1 + rand(100000);
     const pool = secretPool(2);
     return pool[rand(pool.length)];
   }

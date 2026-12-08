@@ -36,7 +36,6 @@
   --g-hl: #f2c230;
   --g-trail: #ff6fb0;
   --g-kits: #7fd6ff;
-  --g-draft: #c9f25a;
   --g-speed: #ff9f43;
   --g-weekly: #ffd84d;
   --display: "Archivo", system-ui, sans-serif;
@@ -260,7 +259,8 @@ main { max-width: 640px; margin: 0 auto; padding: 10px 16px 48px; }
 .board .wr { display: flex; gap: 5px; justify-content: center; }
 .tile { width: var(--tile, 40px); height: var(--tile, 40px); border-radius: 8px; display: grid; place-items: center; font-family: var(--display); font-stretch: 112%;
   font-weight: 800; font-size: calc(var(--tile, 40px) * .5); text-transform: uppercase; background: var(--surface-2); box-shadow: inset 0 0 0 1.5px var(--line); }
-.tile.f { box-shadow: inset 0 0 0 1.5px var(--muted); animation: tap .1s ease; }
+.tile.f { box-shadow: inset 0 0 0 1.5px var(--muted); }
+.tile.f.pop { animation: tap .1s ease; }
 .tile.g { background: var(--green); color: var(--green-ink); box-shadow: none; }
 .tile.y { background: var(--yellow); color: #2a2000; box-shadow: none; }
 .tile.x { background: #2c3530; color: #b8c4bc; box-shadow: none; }
@@ -366,20 +366,10 @@ main { max-width: 640px; margin: 0 auto; padding: 10px 16px 48px; }
 .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--surface-3); }
 .dots i.g { background: var(--green); } .dots i.y { background: var(--yellow); } .dots i.r { background: var(--red); } .dots i.now { box-shadow: 0 0 0 2px var(--text); }
 
-/* ---------- Draft ---------- */
-.budget { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 14px 16px; border-radius: var(--r-lg); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
-.budget b { font-family: var(--display); font-stretch: 118%; font-weight: 800; font-size: 22px; color: var(--g-draft); font-variant-numeric: tabular-nums; }
-.budget.over b { color: var(--red); }
-.slot { background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line); padding: 12px; margin-bottom: 10px; }
-.slot h3 { margin: 0 0 8px; font-size: 14px; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; }
-.picks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+/* ---------- shared picker ---------- */
 .pick { border: 0; border-radius: 12px; padding: 10px 6px; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); text-align: center; display: flex; flex-direction: column; gap: 2px; align-items: center; }
 .pick b { font-size: 13px; line-height: 1.15; }
 .pick span { font-size: 12px; color: var(--muted); }
-.pick .price { font-family: var(--display); font-stretch: 112%; font-weight: 800; font-size: 15px; color: var(--g-draft); }
-.pick.on { background: color-mix(in srgb, var(--g-draft) 16%, var(--surface-2)); box-shadow: inset 0 0 0 1.5px var(--g-draft); }
-.pick.best { box-shadow: inset 0 0 0 1.5px var(--yellow); }
-.pick .rating { font-size: 12px; font-weight: 700; color: var(--yellow); }
 
 /* ---------- Speed ---------- */
 .timer { position: relative; width: 84px; height: 84px; margin: 0 auto 14px; }

@@ -1,4 +1,4 @@
-/* Football Legacy: Transfer Trail, Kit Quiz, Draft, Speed Top 10 and the Weekly challenge. */
+/* Football Legacy: Transfer Trail, Kit Quiz, Speed Top 10 and the Weekly challenge. */
 "use strict";
 
 /* ================= TRANSFER TRAIL ================= */
@@ -234,104 +234,6 @@ GAMES.kits = {
         a.append(button("Show city and ground (−1 point)", I.bulb, "", () => { state.hint = true; save(); draw(); }));
         app.append(a);
       }
-      app.append(footer());
-    }
-    draw();
-  },
-};
-
-/* ================= DRAFT ================= */
-const DRAFT_SLOTS = [["GK", "Goalkeeper"], ["DEF", "Right-back"], ["DEF", "Centre-back"], ["DEF", "Centre-back"], ["DEF", "Left-back"],
-  ["MID", "Midfield"], ["MID", "Midfield"], ["MID", "Midfield"], ["FWD", "Right wing"], ["FWD", "Striker"], ["FWD", "Left wing"]];
-const draftRating = (p) => (p.pos === "GK" ? p.a5 : p.a5 + 2 * p.g5);
-function draftSetup(seed) {
-  const pool = S.players.filter((p) => p.id > 0 && p.pv >= 5 && p.a5 >= 80 && p.fm >= 300);
-  const used = new Set();
-  const slots = DRAFT_SLOTS.map(([pos, label], si) => {
-    const cands = shuffleSeeded(pool.filter((p) => p.pos === pos && !used.has(p.id)), seed * 31 + si).slice(0, 3);
-    cands.forEach((p) => used.add(p.id));
-    return { pos, label, opts: cands.map((p) => p.id) };
-  });
-  const maxSum = slots.reduce((a, s) => a + Math.max(...s.opts.map((id) => S.byId.get(id).pv)), 0);
-  const minSum = slots.reduce((a, s) => a + Math.min(...s.opts.map((id) => S.byId.get(id).pv)), 0);
-  const budget = Math.max(Math.round(minSum * 1.15), Math.round(maxSum * 0.62 / 5) * 5);
-  // Best possible team within budget, by brute force with pruning (3^11 combinations at most).
-  let best = 0;
-  const opts = slots.map((s) => s.opts.map((id) => { const p = S.byId.get(id); return [p.pv, draftRating(p)]; }));
-  const maxRest = opts.map((_, i) => opts.slice(i).reduce((a, o) => a + Math.max(...o.map((x) => x[1])), 0));
-  (function dfs(i, cost, score) {
-    if (cost > budget) return;
-    if (i === opts.length) { if (score > best) best = score; return; }
-    if (score + maxRest[i] <= best) return;
-    for (const [c, r] of opts[i]) dfs(i + 1, cost + c, score + r);
-  })(0, 0, 0);
-  return { slots, budget, best };
-}
-GAMES.draft = {
-  title: "Draft", color: "var(--g-draft)", icon: I.draft, desc: "Build the best XI you can afford. Do you know who really delivered?",
-  howto: ["Pick one of three players for every position. Each has a price: his peak market value.", "Stay within the budget. Players are scored on their big-five league careers: games, plus goals for outfield players.",
-    "Your score is how close you get to the best possible XI. 80% or more wins."],
-  status: (day) => statusPill("draft", day, (st) => `${st.pct}%`),
-  render(mode) {
-    const day = dayNumber();
-    const fresh = () => ({ picks: Array(11).fill(null), done: false, won: false, pct: 0 });
-    let seed, state;
-    if (mode === "daily") { seed = 9000 + day; state = store.daily("draft", day) || fresh(); }
-    else {
-      const P = practice("draft", () => 1 + rand(100000));
-      seed = +P.key;
-      state = P.state || (P.state = fresh());
-    }
-    const D = draftSetup(seed);
-    const save = () => { if (mode === "daily") store.setDaily("draft", day, state); };
-    const spent = () => state.picks.reduce((a, id) => a + (id ? S.byId.get(id).pv : 0), 0);
-    const score = () => state.picks.reduce((a, id) => a + (id ? draftRating(S.byId.get(id)) : 0), 0);
-    const fmt = (m) => `€${m % 1 ? m.toFixed(1) : m}m`;
-    function submit() {
-      state.done = true;
-      state.pct = Math.round((100 * score()) / D.best);
-      state.won = state.pct >= 80;
-      if (state.pct >= 95) award("draft_genius");
-      save();
-      if (mode === "daily") finishDaily("draft", day, state.won, state.pct);
-      else finishPractice("draft", state.pct);
-      draw();
-    }
-    function card() {
-      const squares = state.picks.map((id, i) => { const best = Math.max(...D.slots[i].opts.map((o) => draftRating(S.byId.get(o)))); return draftRating(S.byId.get(id)) === best ? "g" : "x"; });
-      return { title: `My XI cost ${fmt(spent())} of ${fmt(D.budget)}`, score: `${state.pct}%`, scoreText: `${state.pct}%`, squares, cols: 11, sub: `${score()} legacy points`,
-        text: `Football Legacy, Draft${mode === "daily" ? `, matchday ${day}` : ""}\nMy XI scored ${state.pct}% of the best possible team\n${SITE_URL}` };
-    }
-    function draw() {
-      gameTop("draft", mode);
-      app.append(question("Draft", "var(--g-draft)", "Build your best XI", `Budget ${fmt(D.budget)}. Prices are peak market values (Transfermarkt). Players score on their big-five league careers, 1995/96 to 2024/25.`, mode));
-      const left = D.budget - spent();
-      app.append(h(`<div class="budget ${left < 0 ? "over" : ""}"><span class="muted">Budget left</span><b>${fmt(Math.round(left * 10) / 10)}</b></div>`));
-      if (state.done) {
-        app.append(finalBanner(state.won, `${state.pct}%`, null, state.won ? "Shrewd business" : "Room to improve", `${score()} legacy points. The best affordable XI scored ${D.best}. Gold borders show the best pick in each position.`));
-        app.append(resultActions("draft", mode, card(), seed));
-      }
-      D.slots.forEach((sl, i) => {
-        const box = h(`<section class="slot"><h3><span>${esc(sl.label)}</span></h3><div class="picks"></div></section>`);
-        const bestR = Math.max(...sl.opts.map((id) => draftRating(S.byId.get(id))));
-        sl.opts.forEach((id) => {
-          const p = S.byId.get(id);
-          const r = draftRating(p);
-          const b = h(`<button class="pick ${state.picks[i] === id ? "on" : ""} ${state.done && r === bestR ? "best" : ""}"><span>${flagOf(p.nat)}</span><b>${esc(p.n)}</b><span class="price">${fmt(p.pv)}</span>${state.done ? `<span class="rating">${r} pts</span>` : ""}</button>`);
-          b.onclick = () => { if (state.done) { openProfile(id); return; } state.picks[i] = state.picks[i] === id ? null : id; save(); draw(); };
-          box.querySelector(".picks").append(b);
-        });
-        app.append(box);
-      });
-      if (!state.done) {
-        const full = state.picks.every((x) => x);
-        const act = h(`<div class="actions"></div>`);
-        const sb = button(full ? (left < 0 ? "Over budget" : "Confirm my XI") : `Pick ${state.picks.filter((x) => !x).length} more`, I.flag, "primary", submit);
-        sb.disabled = !full || left < 0;
-        act.append(sb);
-        if (mode === "practice") act.append(button("New draft", I.shuffle, "", () => nextPractice("draft")));
-        app.append(act);
-      } else if (mode === "practice") { const a = h(`<div class="actions"></div>`); a.append(button("New draft", I.shuffle, "", () => nextPractice("draft"))); app.append(a); }
       app.append(footer());
     }
     draw();
