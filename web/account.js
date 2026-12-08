@@ -119,20 +119,33 @@ const ACCOUNT = (function () {
     store.save();
     return store.data.claimedNick;
   }
-  /** Moves this device's earlier scores, leagues and head-to-heads onto your account (once per device). */
+  /** Moves this device's earlier scores, leagues and head-to-heads onto your account.
+      Tried once per device and nickname, so choosing your nickname later tries again. */
   async function linkDevice() {
     const dev = store.data.device;
-    if (!session || !dev || store.data.linkedDevice === `${session.id}:${dev}`) return;
+    if (!session || !dev) return;
+    const tag = `${session.id}:${dev}:${(store.data.claimedNick || "").toLowerCase()}`;
+    if (store.data.linkedDevice === tag) return;
     try {
       const n = await api("rpc/link_device", { method: "POST", body: JSON.stringify({ p_device: dev }) });
-      store.data.linkedDevice = `${session.id}:${dev}`;
+      store.data.linkedDevice = tag;
       store.save();
       if (n > 0) setTimeout(() => toast(`${plural(n, "earlier score")} from this device added to your account`, "good", 3500), 1200);
     } catch (e) {
       if (!/^4/.test(e.message)) return; // offline: try again next time
-      store.data.linkedDevice = `${session.id}:${dev}`; // refused (played under another nickname): don't keep asking
+      store.data.linkedDevice = tag; // refused for this nickname: try again only if the nickname changes
       store.save();
     }
+  }
+  /** Signed in before nicknames were reserved? Claim the nickname used on this device, then merge its scores. */
+  async function settle() {
+    if (!session) return;
+    if (!store.data.claimedNick) await loadNick();
+    const old = store.data.nick;
+    if (!store.data.claimedNick && old && !/^guest/i.test(old)) {
+      try { await claimNick(old); } catch (e) { /* taken or offline: the profile page lets them choose */ }
+    }
+    await linkDevice();
   }
   /** On sign-in: pick up your nickname (or claim the one you used before), and move your leagues to the account. */
   async function afterSignIn() {
@@ -243,7 +256,7 @@ const ACCOUNT = (function () {
           if (v.length < 2 || /^guest/i.test(v)) return toast("Choose a nickname with at least 2 letters that doesn't start with Guest.", "bad", 3000);
           if (v === store.data.claimedNick) return toast("That's already your nickname");
           $("button", nf).disabled = true;
-          try { await claimNick(v); toast(`Nickname saved: ${v}`, "good"); route(); }
+          try { await claimNick(v); toast(`Nickname saved: ${v}`, "good"); await linkDevice(); route(); }
           catch (err) { $("button", nf).disabled = false; toast(err.message === "taken" ? `"${v}" is taken. Try another one.` : !navigator.onLine ? "You're offline. Try again when you're back online." : "That nickname isn't allowed. Please pick another.", "bad", 3500); }
         };
       } else if (step === "code") {
@@ -308,7 +321,7 @@ const ACCOUNT = (function () {
     return true;
   }
 
-  return { enabled, api, fromLink, claimNick, loadNick, linkDevice, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
+  return { enabled, api, fromLink, claimNick, loadNick, linkDevice, settle, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
 })();
 
 /* Push progress a moment after it changes. */

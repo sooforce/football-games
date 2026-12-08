@@ -191,11 +191,34 @@ const ADMIN_TABS = {
   },
   async players(box) {
     const banned = await ACCOUNT.api("banned?select=*&order=created_at.desc");
-    const recent = await ACCOUNT.api(`scores?select=device,nick&day=gte.${dayNumber() - 6}&order=created_at.desc&limit=3000`);
+    const recent = await ACCOUNT.api(`scores?select=device,nick,created_at&day=gte.${dayNumber() - 6}&order=created_at.desc&limit=5000`);
     const byDev = new Map();
     for (const r of recent) if (!byDev.has(r.device)) byDev.set(r.device, r.nick);
+    const isAccount = (d) => /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(d);
     const bannedSet = new Set(banned.map((b) => b.device));
     box.innerHTML = "";
+    // Same nickname on several player codes (devices played before signing in): offer to merge them.
+    const groups = new Map();
+    for (const [dev, n] of byDev) { const k = fold(n); (groups.get(k) || groups.set(k, []).get(k)).push(dev); }
+    const dupes = [...groups.values()].filter((g) => g.length > 1 && !/^guest/i.test(byDev.get(g[0])));
+    if (dupes.length) {
+      const sec = h(`<section class="statblock"><h2>Same nickname, several rows</h2><p class="note">These players show up more than once on leaderboards, usually from playing on a device before signing in. Merging keeps the best score for each puzzle and moves everything onto one row (their account, when there is one).</p></section>`);
+      for (const g of dupes) {
+        const target = g.find(isAccount) || g[0];
+        const row = h(`<div class="admin-row"><span>${esc(byDev.get(target))} <span class="pill">${g.length} rows</span>${g.some(isAccount) ? ' <span class="pill">has account</span>' : ""}</span><button class="btn quiet small"><span>Merge into one</span></button></div>`);
+        $("button", row).onclick = async () => {
+          if (!confirm(`Merge ${g.length} rows of "${byDev.get(target)}" into one? This can't be undone.`)) return;
+          try {
+            let n = 0;
+            for (const d of g) if (d !== target) n += (await ACCOUNT.api("rpc/admin_merge_players", { method: "POST", body: JSON.stringify({ p_from: d, p_to: target }) })) || 0;
+            toast(`Merged (${plural(n, "score")} moved)`, "good");
+            ADMIN_TABS.players(box);
+          } catch (e) { toast("Couldn't merge. Has the latest SQL been run?", "bad"); }
+        };
+        sec.append(row);
+      }
+      box.append(sec);
+    }
     const search = h(`<label class="field"><span>Find a nickname (players from the last 7 days)</span><input type="search" placeholder="Type part of a nickname"></label>`);
     const list = h(`<div></div>`);
     box.append(search, list);
@@ -205,7 +228,7 @@ const ADMIN_TABS = {
       const rows = [...byDev.entries()].filter(([, n]) => !q || fold(n).includes(q)).slice(0, 60);
       for (const [dev, n] of rows) {
         const hidden = bannedSet.has(dev);
-        const el = h(`<div class="admin-row"><span>${esc(n)}${hidden ? ' <span class="pill bad">hidden</span>' : ""}</span><button class="btn quiet small"><span>${hidden ? "Show again" : "Hide"}</span></button></div>`);
+        const el = h(`<div class="admin-row"><span>${esc(n)}${isAccount(dev) ? ' <span class="pill">account</span>' : ""}${hidden ? ' <span class="pill bad">hidden</span>' : ""}</span><button class="btn quiet small"><span>${hidden ? "Show again" : "Hide"}</span></button></div>`);
         $("button", el).onclick = async () => {
           if (hidden) { await ACCOUNT.api(`banned?device=eq.${encodeURIComponent(dev)}`, { method: "DELETE" }); bannedSet.delete(dev); }
           else {
@@ -223,6 +246,7 @@ const ADMIN_TABS = {
     draw();
     if (banned.length) box.append(h(`<p class="note">${plural(banned.length, "nickname")} hidden in total.</p>`));
   },
+
   async errors(box) {
     const rows = await ACCOUNT.api("errors?select=*&order=created_at.desc&limit=500");
     const groups = new Map();
