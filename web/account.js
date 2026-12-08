@@ -119,6 +119,21 @@ const ACCOUNT = (function () {
     store.save();
     return store.data.claimedNick;
   }
+  /** Moves this device's earlier scores, leagues and head-to-heads onto your account (once per device). */
+  async function linkDevice() {
+    const dev = store.data.device;
+    if (!session || !dev || store.data.linkedDevice === `${session.id}:${dev}`) return;
+    try {
+      const n = await api("rpc/link_device", { method: "POST", body: JSON.stringify({ p_device: dev }) });
+      store.data.linkedDevice = `${session.id}:${dev}`;
+      store.save();
+      if (n > 0) setTimeout(() => toast(`${plural(n, "earlier score")} from this device added to your account`, "good", 3500), 1200);
+    } catch (e) {
+      if (!/^4/.test(e.message)) return; // offline: try again next time
+      store.data.linkedDevice = `${session.id}:${dev}`; // refused (played under another nickname): don't keep asking
+      store.save();
+    }
+  }
   /** On sign-in: pick up your nickname (or claim the one you used before), and move your leagues to the account. */
   async function afterSignIn() {
     await loadNick();
@@ -126,6 +141,7 @@ const ACCOUNT = (function () {
     if (!store.data.claimedNick && old && !/^guest/i.test(old)) {
       try { await claimNick(old); } catch (e) { setTimeout(() => toast(`"${old}" is already taken. Choose another nickname on your profile.`, "", 4500), 800); }
     }
+    await linkDevice();
     for (const code of store.data.leagues || []) {
       fetch(`${cfg.supabaseUrl}/rest/v1/league_members`, { method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", Prefer: "return=minimal" },
         body: JSON.stringify({ code, device: playerKey(), nick: playerNick() }) }).catch(() => {});
@@ -292,7 +308,7 @@ const ACCOUNT = (function () {
     return true;
   }
 
-  return { enabled, api, fromLink, claimNick, loadNick, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
+  return { enabled, api, fromLink, claimNick, loadNick, linkDevice, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
 })();
 
 /* Push progress a moment after it changes. */

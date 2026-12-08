@@ -1090,6 +1090,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     loginBonus();
     if (window.ONLINE && window.ONLINE.syncRivals) window.ONLINE.syncRivals();
     if (window.ONLINE && window.ONLINE.checkLeagueWins) window.ONLINE.checkLeagueWins();
+    if (ACCOUNT.user()) ACCOUNT.linkDevice();
     if (ACCOUNT.user()) ACCOUNT.pull().then((ok) => { if (ok && (location.hash === "" || location.hash === "#/") && $("#modal").hidden) routeNow(); });
     checkAppUpdate();
   } catch (e) {
