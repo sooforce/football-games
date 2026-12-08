@@ -36,7 +36,7 @@ jobs:
           gpg --batch --yes --pinentry-mode loopback --passphrase "$PASS" --symmetric --cipher-algo AES256 -o football-legacy-backup.dump.gpg backup.dump
           shred -u backup.dump
           ls -lh football-legacy-backup.dump.gpg
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: football-legacy-backup-${{ github.run_number }}
           path: football-legacy-backup.dump.gpg
