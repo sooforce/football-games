@@ -202,15 +202,15 @@ const ADMIN_TABS = {
     for (const [dev, n] of byDev) { const k = fold(n); (groups.get(k) || groups.set(k, []).get(k)).push(dev); }
     const dupes = [...groups.values()].filter((g) => g.length > 1 && !/^guest/i.test(byDev.get(g[0])));
     if (dupes.length) {
-      const sec = h(`<section class="statblock"><h2>Same nickname, several rows</h2><p class="note">These players show up more than once on leaderboards, usually from playing on a device before signing in. Merging keeps the best score for each puzzle and moves everything onto one row (their account, when there is one).</p></section>`);
+      const sec = h(`<section class="statblock"><h2>Same nickname, several rows</h2><p class="note">These players show up more than once on leaderboards, usually from playing on a device before signing in. Merging keeps the best score for each puzzle and moves everything onto the account that owns the nickname (or the newest row if nobody owns it). It also merges two accounts using the same nickname.</p></section>`);
       for (const g of dupes) {
         const target = g.find(isAccount) || g[0];
         const row = h(`<div class="admin-row"><span>${esc(byDev.get(target))} <span class="pill">${g.length} rows</span>${g.some(isAccount) ? ' <span class="pill">has account</span>' : ""}</span><button class="btn quiet small"><span>Merge into one</span></button></div>`);
         $("button", row).onclick = async () => {
           if (!confirm(`Merge ${g.length} rows of "${byDev.get(target)}" into one? This can't be undone.`)) return;
           try {
-            let n = 0;
-            for (const d of g) if (d !== target) n += (await ACCOUNT.api("rpc/admin_merge_players", { method: "POST", body: JSON.stringify({ p_from: d, p_to: target }) })) || 0;
+            // The database merges every row with this nickname into the account that owns it.
+            const n = (await ACCOUNT.api("rpc/admin_merge_nick", { method: "POST", body: JSON.stringify({ p_nick: byDev.get(target) }) })) || 0;
             toast(`Merged (${plural(n, "score")} moved)`, "good");
             ADMIN_TABS.players(box);
           } catch (e) { toast("Couldn't merge. Has the latest SQL been run?", "bad"); }
