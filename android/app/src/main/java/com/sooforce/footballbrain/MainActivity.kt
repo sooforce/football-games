@@ -119,6 +119,17 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        /** Friend-beat-you alerts: the game passes your player code, rooms and leagues. */
+        @JavascriptInterface
+        fun setRivals(json: String, enabled: Boolean) {
+            runOnUiThread {
+                if (enabled && Build.VERSION.SDK_INT >= 33 &&
+                    ContextCompat.checkSelfPermission(this@MainActivity, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                ) askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+                Rivals.save(this@MainActivity, json, enabled)
+            }
+        }
+
         /** The installed build number, compared with the newest GitHub release to offer updates. */
         @JavascriptInterface
         fun versionCode(): Int = runCatching {

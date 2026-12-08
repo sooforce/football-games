@@ -1,0 +1,11 @@
+# Weekly checks for outdated or vulnerable build tools (GitHub opens a pull request when one needs updating).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: gradle
+    directory: /android
+    schedule:
+      interval: weekly

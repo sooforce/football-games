@@ -2,18 +2,18 @@
 "use strict";
 
 /* ================= TOP 10 ================= */
-GAMES.top10 = {
-  title: "Top 10", color: "var(--g-top10)", desc: "Name everyone in a top 10. Three wrong answers and you're sent off.",
-  icon: '<span class="t10">10</span>',
-  howto: ["A football list appears, like the top scorers of a season. Name the ten players on it.", "Type a name and pick the player. Right answers drop into their place in the table.",
-    "A wrong answer is a yellow card. The third card is a red, and you're sent off.", "Stuck? Spend 25 coins to reveal an answer."],
-  status: (day) => statusPill("top10", day, (st) => `${st.found.length}/10`),
+/** Top 10 and Club Legends share one engine: name the ten players on a list. */
+function listGame(ID, cfg) {
+  return {
+  title: cfg.title, color: cfg.color, desc: cfg.desc, icon: cfg.icon, howto: cfg.howto,
+  status: (day) => statusPill(ID, day, (st) => `${st.found.length}/10`),
   render(mode) {
     const day = dayNumber();
     const week = weekNumber();
-    const lists = S.top10.lists;
+    const SRC = cfg.src();
+    const lists = SRC.lists;
     const fresh = () => ({ found: [], wrong: [], lives: TOP10_LIVES, done: false, won: false });
-    const KEY = mode === "weekly" ? "weekly" : "top10";
+    const KEY = mode === "weekly" ? "weekly" : ID;
     const SLOT = mode === "weekly" ? week : day;
     let idx, state, P;
     if (mode === "weekly") {
@@ -22,12 +22,10 @@ GAMES.top10 = {
       state = store.daily("weekly", week) || fresh();
     } else if (mode === "daily") {
       // Themed weeks: today's list comes from this week's theme when one matches.
-      const t = currentTheme();
-      const themed = S.top10.order.filter((i) => t.test.test(lists[i].title));
-      idx = themed.length >= 3 ? themed[(day - 1) % themed.length] : puzzleIndex(S.top10.order, day);
-      state = store.daily("top10", day) || fresh();
+      idx = dailyRef(ID, day);
+      state = store.daily(ID, day) || fresh();
     } else {
-      P = practice("top10", (d) => {
+      P = practice(ID, (d) => {
         const ok = lists.map((l, i) => [l, i]).filter(([l]) => (d === 1 ? (l.d ?? 1) === 1 : d === 2 ? (l.d ?? 1) <= 2 : true));
         return ok[rand(ok.length)][1];
       });
@@ -37,14 +35,14 @@ GAMES.top10 = {
     const L = lists[idx] || lists[0];
     const answerIds = new Set(L.answers.map((a) => a.id));
     const pts = () => state.found.length * 10;
-    const save = () => { if (mode === "daily" || mode === "weekly") store.setDaily(KEY, SLOT, state); else liveProgress("top10", pts()); };
+    const save = () => { if (mode === "daily" || mode === "weekly") store.setDaily(KEY, SLOT, state); else liveProgress(ID, pts()); };
     let freshId = null;
 
     function end() {
-      if (state.found.length === 10) award("perfect10");
-      if (mode === "daily") finishDaily("top10", day, state.won, pts());
+      if (state.found.length === 10) award(ID === "legends" ? "legend_hunter" : "perfect10");
+      if (mode === "daily") finishDaily(ID, day, state.won, pts(), { found: state.found.length });
       else if (mode === "weekly") finishWeekly(state.won, pts());
-      else finishPractice("top10", pts());
+      else finishPractice(ID, pts());
     }
     function guess(p) {
       if (state.done) return;
@@ -69,11 +67,11 @@ GAMES.top10 = {
       const squares = L.answers.map((a) => (state.found.includes(a.id) ? "g" : "x")).concat(state.wrong.map((_, i) => (i === 2 ? "r" : "y")));
       const cards = state.wrong.map((_, i) => (i === 2 ? "🟥" : "🟨")).join("");
       return { title: L.title, score: `${n}/10`, scoreText: `${n}/10`, squares, cols: 10, sub: n === 10 ? "Perfect ten" : state.wrong.length === 3 ? "Sent off" : "",
-        text: `Football Legacy, Top 10${mode === "daily" ? `, matchday ${day}` : ""}\n${L.title}\n${"🟩".repeat(n)}${"⬜".repeat(10 - n)} ${n}/10 ${cards}\n${SITE_URL}` };
+        text: `Football Legacy, ${cfg.title}${mode === "daily" ? `, matchday ${day}` : ""}\n${L.title}\n${"🟩".repeat(n)}${"⬜".repeat(10 - n)} ${n}/10 ${cards}\n${SITE_URL}` };
     }
     function draw() {
       if (mode === "weekly") { app.innerHTML = ""; app.append(question("Weekly challenge", "var(--g-weekly)", L.title, `${L.sub}. One hard list all week, with its own leaderboard. Win it for 30 coins.`, "weekly")); }
-      else { gameTop("top10", mode); app.append(question("Top 10", "var(--g-top10)", L.title, L.sub, mode)); }
+      else { gameTop(ID, mode); app.append(question(cfg.title, cfg.color, L.title, L.sub, mode)); }
       const used = TOP10_LIVES - Math.max(state.lives, 0);
       const cards = [0, 1, 2].map((i) => `<span class="card-ico ${i < used ? (i === 2 ? "r" : "y") : ""}"></span>`).join("");
       const bookText = ["No bookings", "Booked", "On a yellow", "Sent off"][used];
@@ -81,7 +79,7 @@ GAMES.top10 = {
       if (state.done) {
         const n = state.found.length;
         app.append(n === 10 ? finalBanner(true, n, 10, "Perfect ten", "You named the whole list.") : finalBanner(false, n, 10, "Sent off", `You found ${n}. Tap any name to see the player.`));
-        app.append(resultActions(mode === "weekly" ? "weekly" : "top10", mode, card(), idx));
+        app.append(resultActions(mode === "weekly" ? "weekly" : ID, mode, card(), idx));
       } else {
         app.append(searchBox({ placeholder: "Type a player's name", onPick: guess }));
         const hint = h(`<div class="actions" style="margin:-4px 0 14px"></div>`);
@@ -111,7 +109,7 @@ GAMES.top10 = {
       if (state.wrong.length) app.append(h(`<div class="wrong">${state.wrong.map((id) => `<span data-prof="${id}">${esc((S.byId.get(id) || {}).n)}</span>`).join("")}</div>`));
       if (mode === "practice") {
         const act = h(`<div class="actions"></div>`);
-        act.append(button("Next list", I.shuffle, "", () => nextPractice("top10")));
+        act.append(button("Next list", I.shuffle, "", () => nextPractice(ID)));
         if (!state.done) act.append(button("Show answers", I.flag, "quiet", () => { state.done = true; state.won = false; draw(); }));
         app.append(act);
       }
@@ -120,6 +118,20 @@ GAMES.top10 = {
     draw();
   },
 };
+}
+GAMES.top10 = listGame("top10", {
+  title: "Top 10", color: "var(--g-top10)", desc: "Name everyone in a top 10. Three wrong answers and you're sent off.",
+  icon: '<span class="t10">10</span>', themed: true, src: () => S.top10,
+  howto: ["A football list appears, like the top scorers of a season. Name the ten players on it.", "Type a name and pick the player. Right answers drop into their place in the table.",
+    "A wrong answer is a yellow card. The third card is a red, and you're sent off.", "Stuck? Spend 25 coins to reveal an answer."],
+});
+GAMES.legends = listGame("legends", {
+  title: "Club Legends", color: "var(--g-legends)", desc: "One club, one list: its top 10 for goals or appearances.",
+  icon: I.crest, src: () => S.legends,
+  howto: ["Each day picks one big club and one record, like Arsenal's most Premier League goals. Name the ten players on the list.",
+    "Lists count from the season shown under the title, when our data for that league is complete.",
+    "Three wrong answers and you're sent off. Spend 25 coins to reveal an answer."],
+});
 
 /* ================= LINE-UP ================= */
 const SUFFIXES = new Set(["junior", "jr", "filho", "neto", "sobrinho"]);
@@ -159,7 +171,7 @@ GAMES.lineup = {
     const fresh = () => ({ tries: Array.from({ length: 11 }, () => []), status: Array(11).fill("open"), done: false, won: false });
     let idx, state;
     if (mode === "daily") {
-      idx = puzzleIndex(S.lineups.order, day);
+      idx = dailyRef("lineup", day);
       state = store.daily("lineup", day) || fresh();
     } else {
       const P = practice("lineup", (d) => {
@@ -462,8 +474,7 @@ GAMES.career = {
     let secretId, state;
     if (mode === "daily") {
       const pool = careerPool(2);
-      const order = shuffleSeeded(pool, 31);
-      secretId = order[(day - 1 + order.length * 100) % order.length];
+      secretId = dailyRef("career", day);
       state = store.daily("career", day) || fresh();
     } else {
       const P = practice("career", (d) => { const pool = careerPool(d); return pool[rand(pool.length)]; });
@@ -552,8 +563,7 @@ GAMES.grid = {
     const fresh = () => ({ cells: Array(9).fill(null), left: 9, wrong: [], done: false, won: false });
     let idx, state;
     if (mode === "daily") {
-      const L = S.grids.legacy; // matchdays already under way keep their original grid
-      idx = L && day <= L.until ? L.idx : puzzleIndex(S.grids.order, day);
+      idx = dailyRef("grid", day); // matchdays already under way keep their original grid
       state = store.daily("grid", day) || fresh();
     }
     else {
@@ -570,7 +580,7 @@ GAMES.grid = {
       state.won = filled() >= 6;
       if (filled() === 9) award("grid_master");
       save();
-      if (mode === "daily") finishDaily("grid", day, state.won, pts());
+      if (mode === "daily") finishDaily("grid", day, state.won, pts(), { found: filled() });
       else finishPractice("grid", pts());
     }
     function pickFor(cellIdx) {
@@ -648,7 +658,7 @@ function whoamiClues(p) {
     `I was born in ${p.by}.`,
     `I've played in ${p.lg.map((l) => leagues[l]).filter(Boolean).join(", ") || "Europe"}.`,
     `My senior career has ${plural(car.length, "club")}.`,
-    `I scored ${p.g5} goals in ${p.a5} big-five league games (1995/96 to 2024/25).`,
+    `I scored ${p.g5} goals in ${p.a5} big-five league games (1995/96 to ${lastSeason()}).`,
     `I'm from ${countryName(p.nat)} ${flagOf(p.nat)}.`,
   ];
   if (clubsById[0]) out.push(`I had a spell at ${clubName(clubsById[0][0])}.`);
@@ -786,7 +796,7 @@ GAMES.higherlower = {
     function draw(okFlash) {
       app.innerHTML = "";
       app.append(practiceBar("higherlower"));
-      app.append(question("Higher or Lower", "var(--g-hl)", run.over ? `Run over at ${run.score}` : `Run: ${run.score}`, `Does the second player have more or fewer ${run.stat[1]} (1995/96 to 2024/25)? Best run: ${store.data.best.hl || 0}.`, "endless"));
+      app.append(question("Higher or Lower", "var(--g-hl)", run.over ? `Run over at ${run.score}` : `Run: ${run.score}`, `Does the second player have more or fewer ${run.stat[1]} (1995/96 to ${lastSeason()})? Best run: ${store.data.best.hl || 0}.`, "endless"));
       const A = S.byId.get(run.a), B = S.byId.get(run.b);
       const k = run.stat[0];
       const box = h(`<div class="hl ${run.reveal ? (okFlash === false || run.over ? "bad" : "good") : ""}">${pcard(A, A[k], "")}<div class="hl-vs">vs</div>${pcard(B, run.reveal || run.over ? B[k] : "?", "mystery")}</div>`);

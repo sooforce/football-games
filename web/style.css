@@ -36,6 +36,9 @@
   --g-hl: #f2c230;
   --g-trail: #ff6fb0;
   --g-kits: #7fd6ff;
+  --g-legends: #e8b04a;
+  --g-missing: #b18cff;
+  --g-timeline: #4fd1a5;
   --g-speed: #ff9f43;
   --g-weekly: #ffd84d;
   --display: "Archivo", system-ui, sans-serif;
@@ -579,3 +582,81 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .appcard-text span { display: block; color: var(--muted); font-size: 14px; line-height: 1.45; margin-top: 2px; }
 .appcard .btn { grid-column: 1 / -1; justify-content: center; }
 @media (min-width: 560px) { .appcard { grid-template-columns: auto 1fr auto; } .appcard .btn { grid-column: auto; } }
+
+/* ---------- Who's Missing ---------- */
+.pl.known .shirt-body { fill: var(--surface-3); }
+.pl.mystery .shirt-body { fill: var(--g-missing); }
+.pl.mystery .nm { background: var(--g-missing); color: #120a24; font-weight: 800; }
+.guessform { display: flex; gap: 8px; margin: 0 0 14px; }
+.guessform input { flex: 1; min-width: 0; padding: 14px 16px; border-radius: var(--r-md); border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-size: 16px; box-shadow: inset 0 0 0 1px var(--line); }
+.guessform input:focus { outline: none; box-shadow: inset 0 0 0 2px var(--g-missing); }
+
+/* ---------- Timeline ---------- */
+.tl-slots { list-style: none; padding: 0; margin: 0 0 14px; display: grid; gap: 8px; }
+.tl-slots li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; min-height: 56px; padding: 10px 12px; border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
+.tl-slots li.empty { box-shadow: inset 0 0 0 1.5px var(--line); background: transparent; border: 1.5px dashed var(--line); }
+.tl-slots li.empty .tl-t { color: var(--muted); font-size: 13px; }
+.tl-slots li[role=button] { cursor: pointer; box-shadow: inset 0 0 0 1.5px var(--g-timeline); }
+.tl-slots li.ok { box-shadow: inset 0 0 0 1.5px var(--green); background: color-mix(in srgb, var(--green) 12%, var(--surface)); }
+.tl-slots li.shown { box-shadow: inset 0 0 0 1.5px var(--red); }
+.tl-n { width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-3); font-weight: 800; font-size: 14px; }
+.tl-slots li.ok .tl-n { background: var(--green); color: var(--green-ink); }
+.tl-t { font-size: 14px; line-height: 1.35; }
+.tl-y { font-family: var(--display); font-stretch: 118%; font-weight: 800; color: var(--g-timeline); }
+.tl-pool { display: grid; gap: 8px; margin-bottom: 14px; }
+.tl-card { text-align: left; padding: 12px 14px; border-radius: var(--r-md); border: 0; background: var(--surface-2); color: var(--text); font: inherit; font-size: 14px; line-height: 1.35; box-shadow: inset 0 0 0 1px var(--line); }
+.tl-card:active { transform: scale(.98); }
+.mclues { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 8px; }
+.mclues li { padding: 12px 14px; border-radius: var(--r-md); background: var(--surface); box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; line-height: 1.4; }
+.mclues li.new { box-shadow: inset 0 0 0 1.5px var(--g-missing); animation: slot .35s ease; }
+
+/* ---------- My stats ---------- */
+.utable i { font-style: normal; font-size: 12px; font-weight: 700; color: var(--muted); }
+.utable i.up, .statgrid i.up { color: var(--green-hi); }
+.utable i.down, .statgrid i.down { color: #ff8e9a; }
+.statgrid i { display: block; font-style: normal; }
+.utable a { color: var(--text); text-decoration: none; }
+.themepick { display: grid; gap: 6px; margin: 0 0 14px; }
+.themepick > span { font-size: 13px; color: var(--muted); }
+.themepick .seg { margin: 0; }
+.themepick .seg button { font-size: 14px; }
+
+/* ---------- Light theme (the top bar stays dark so the logo keeps its colours) ---------- */
+[data-theme="light"] {
+  --bg: #f2f4ef;
+  --surface: #ffffff;
+  --surface-2: #f3f6f1;
+  --surface-3: #e5ebe2;
+  --line: #d5ddd1;
+  --text: #0d140f;
+  --muted: #56645a;
+  --green: #45a817;
+  --green-hi: #2c7d0a;
+  --green-lo: #2c7d0a;
+  --green-soft: rgba(69, 168, 23, .14);
+  --yellow: #d49d00;
+  --g-hl: #b98a00;
+  --g-weekly: #b98f00;
+  --g-kits: #1b8fc4;
+  --g-who: #0f998e;
+  --g-timeline: #158a63;
+  --g-legends: #a8740f;
+  --g-trail: #d6377f;
+  --g-speed: #d9731b;
+  --glow: 0 0 0 1px rgba(69, 168, 23, .35), 0 8px 24px rgba(69, 168, 23, .16);
+  color-scheme: light;
+}
+[data-theme="light"] body { background: radial-gradient(1200px 520px at 50% -180px, rgba(69, 168, 23, .12), transparent 70%), var(--bg); }
+[data-theme="light"] .topbar { --surface: #0d110e; --surface-2: #141a16; --surface-3: #1b231d; --line: #222c25; --text: #f3f6f3; --muted: #8d9a91; color: var(--text); background: rgba(5, 7, 5, .94); }
+[data-theme="light"] .foot-logo { background: #050705; padding: 8px 12px; border-radius: 12px; box-sizing: content-box; }
+[data-theme="light"] .btn.primary, [data-theme="light"] .appcard-ico { color: #fff; }
+[data-theme="light"] .pill.bad { color: #b3142a; }
+[data-theme="light"] .utable i.down, [data-theme="light"] .statgrid i.down { color: #b3142a; }
+[data-theme="light"] .btn.coin { color: #6b4e00; background: #fff3c4; box-shadow: inset 0 0 0 1px #e8c95a; }
+.rivals { margin-bottom: 12px; }
+.admin-pick { display: grid; grid-template-columns: 1fr 140px; gap: 10px; }
+.admin-pick select { font: inherit; font-size: 16px; padding: 12px 14px; border: 0; border-radius: var(--r-md); background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); width: 100%; }
+.admin-row.ans { display: grid; grid-template-columns: 34px 1fr 84px; gap: 8px; }
+.admin-row.ans input { font: inherit; font-size: 15px; padding: 9px 10px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
+.captcha { margin-top: 10px; }
+.admin-pick input { width: 100%; min-width: 0; }

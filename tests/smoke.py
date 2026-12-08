@@ -127,7 +127,7 @@ async def main():
         await pg.click("text=Reveal an answer")
         await guess("Pepe Reina")
         check(await pg.locator(".table .found").count() >= 1, "top10: reveal fills an answer")
-        for g in ["lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits", "weekly", "higherlower", "speed"]:
+        for g in ["lineup", "legends", "missing", "timeline", "hotcold", "career", "grid", "whoami", "transfer", "kits", "weekly", "higherlower", "speed"]:
             await pg.goto(BASE + "#/" + g)
             await pg.wait_for_selector(".question, .final", timeout=10000)
             if g == "lineup":
@@ -141,6 +141,18 @@ async def main():
             elif g in ("hotcold", "career", "whoami", "transfer", "grid"):
                 for n in ["Modric", "Kroos", "Kane"]:
                     await guess(n)
+            elif g == "missing":
+                await pg.fill(".guessform input", "Nobody")
+                await pg.click(".guessform button")
+                check(await pg.locator(".mclues li").count() == 2, "missing: a wrong guess adds a clue")
+            elif g == "timeline":
+                for _ in range(5):
+                    await pg.click(".tl-card >> nth=0")
+                await pg.click("text=Check order")
+                check(await pg.locator(".tl-slots li").count() == 5, "timeline: five slots after checking")
+            elif g == "legends":
+                await pg.click("text=Reveal an answer")
+                check(await pg.locator(".table .found").count() >= 1, "legends: reveal fills an answer")
             elif g == "kits":
                 await pg.click(".option >> nth=0")
                 await pg.wait_for_timeout(1400)
@@ -164,6 +176,23 @@ async def main():
         await pg.goto(BASE + "#/usage")
         await pg.wait_for_timeout(500)
         check(await pg.locator(".ubars").count() == 0, "usage stats are not public")
+        print("Stats, theme, login coins")
+        await pg.goto(BASE + "#/mystats")
+        await pg.wait_for_selector("#app h1")
+        check("My stats" in await pg.inner_text("#app h1"), "my stats page renders")
+        await shot("mystats")
+        await pg.goto(BASE + "#/profile")
+        await pg.click(".themepick button[data-theme=light]")
+        check(await pg.evaluate("document.documentElement.dataset.theme") == "light", "light theme applies")
+        await pg.goto(BASE + "#/")
+        await pg.wait_for_selector(".fixtures")
+        await shot("home-light")
+        await pg.goto(BASE + "#/top10")
+        await pg.wait_for_timeout(500)
+        await shot("top10-light")
+        await pg.goto(BASE + "#/profile")
+        await pg.click(".themepick button[data-theme=dark]")
+        check(await pg.evaluate("store.data.login && store.data.login.run >= 1"), "daily visit coins recorded")
         print("Guest identity")
         await pg.goto(BASE + "#/leaderboard")
         await pg.wait_for_selector(".banner.identity", timeout=5000)
@@ -198,7 +227,7 @@ async def main():
         await pg.wait_for_selector(".admin-item", timeout=5000)
         check(await pg.locator(".admin-item.flagged").count() == 1, "puzzle reported twice is flagged")
         await shot("admin")
-        for t in ["usage", "leagues", "feedback", "players", "errors"]:
+        for t in ["puzzles", "suspicious", "usage", "leagues", "feedback", "players", "errors"]:
             await pg.click(f".seg button[data-t={t}]")
             await pg.wait_for_timeout(500)
             check(await pg.locator(".admin-box .skel-list").count() == 0, f"admin {t} tab loads")

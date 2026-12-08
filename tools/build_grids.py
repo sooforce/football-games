@@ -10,7 +10,9 @@ import random
 from collections import defaultdict
 
 ROOT = os.path.join(os.path.dirname(__file__), "..", "web", "data")
-LEGACY_LAST_DAY = 8  # matchdays up to this one keep the grid they were played with
+import datetime as _dt
+# Matchdays up to today keep the grid they were played with (matchday 1 = 1 December 2026).
+LEGACY_LAST_DAY = max(8, (_dt.date.today() - _dt.date(2026, 12, 1)).days + 1)
 
 ELITE = {
     418: "Real Madrid", 131: "FC Barcelona", 13: "Atlético de Madrid",
@@ -73,8 +75,12 @@ order = [i for i, g in enumerate(grids) if g["d"] <= 2]
 rng.shuffle(order)
 
 # Keep the grid already being played today, so nobody's progress changes mid-day.
-n_old = len(old["order"])
-legacy_grid = dict(old["grids"][old["order"][(LEGACY_LAST_DAY - 1) % n_old]], d=0)
+# Today's grid, as the live game picks it (older files had no "legacy" entry).
+if old.get("legacy") and LEGACY_LAST_DAY <= old["legacy"]["until"]:
+    legacy_grid = dict(old["grids"][old["legacy"]["idx"]], d=0)
+else:
+    n_old = len(old["order"])
+    legacy_grid = dict(old["grids"][old["order"][(LEGACY_LAST_DAY - 1) % n_old]], d=0)
 grids.append(legacy_grid)
 
 out = {"grids": grids, "order": order, "legacy": {"until": LEGACY_LAST_DAY, "idx": len(grids) - 1}}

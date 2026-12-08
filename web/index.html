@@ -2,9 +2,12 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Security: the page may only load code and data from this site, the game's database and GitHub releases. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://piyarjqbrukeammeonya.supabase.co https://api.github.com; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; manifest-src 'self'; worker-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Football Legacy: Know the game. Own the Legacy.</title>
-  <meta name="description" content="Daily football quiz games: Top 10, Line-Up, Hot & Cold, Career Path, Grid, Who Am I, Transfer Trail, Kit Quiz and more. Leaderboards, friends leagues and head-to-head.">
+  <meta name="description" content="Daily football quiz games: Top 10, Line-Up, Hot & Cold, Career Path, Grid, Who Am I, Transfer Trail, Kit Quiz, Club Legends, Who's Missing, Timeline and more. Leaderboards, friends leagues and head-to-head.">
   <meta name="theme-color" content="#050705">
   <meta name="color-scheme" content="dark">
   <link rel="canonical" href="https://sooforce.github.io/football-games/">
@@ -60,6 +63,7 @@
   <script defer src="core.js"></script>
   <script defer src="games.js"></script>
   <script defer src="games2.js"></script>
+  <script defer src="games3.js"></script>
   <script defer src="online.js"></script>
   <script defer src="info.js"></script>
   <script defer src="account.js"></script>

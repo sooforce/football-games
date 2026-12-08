@@ -83,11 +83,13 @@ def short_pos(detail: str) -> str:
 
 
 def main():
+    global LAST_SEASON
     ap = argparse.ArgumentParser()
     ap.add_argument("--tm", required=True)
     ap.add_argument("--perf", required=True)
     ap.add_argument("--sb", required=True)
     ap.add_argument("--transfers", required=True)
+    ap.add_argument("--last", type=int, default=0, help="start year of the last complete season (default: detect)")
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
 
@@ -102,6 +104,16 @@ def main():
     )
     perf = perf[perf.competition_id.isin(ALL_COMPS)].copy()
     perf["year"] = perf.season_name.map(season_start)
+    # The last complete season: the newest Premier League season with at least 85% of the previous season's goals.
+    if a.last:
+        LAST_SEASON = a.last
+    else:
+        gl = perf[perf.competition_id == "GB1"].groupby("year").goals.sum()
+        done = [y for y in gl.index if y - 1 in gl.index and gl[y] >= 0.85 * gl[y - 1]]
+        LAST_SEASON = int(max(done)) if done else LAST_SEASON
+    print("Last complete season:", season_label(LAST_SEASON))
+    with open(os.path.join(OUT, "meta.json"), "w", encoding="utf-8") as f:
+        json.dump({"last_season": LAST_SEASON}, f)
     perf = perf[(perf.year >= 1992) & (perf.year <= LAST_SEASON)]
     perf["goals"] = perf.goals.fillna(0).astype(int)
     perf["clean_sheets"] = perf.clean_sheets.fillna(0).astype(int)
@@ -356,7 +368,7 @@ def main():
         if path:
             careers[int(pid)] = path
 
-    # Peak market value (EUR millions) for the Draft game
+    # Peak market value (EUR millions)
     mv = pd.read_csv(os.path.join(a.tm, "player_market_value/player_market_value.csv"))
     mv = mv[mv.player_id.isin(keep)]
     peak = (mv.groupby("player_id").value.max() / 1e6).round(1).to_dict()

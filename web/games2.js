@@ -17,8 +17,7 @@ GAMES.transfer = {
     let secretId, state;
     if (mode === "daily") {
       const pool = trailPool(2);
-      const order = shuffleSeeded(pool, 71);
-      secretId = order[(day - 1 + order.length * 100) % order.length];
+      secretId = dailyRef("transfer", day);
       state = store.daily("transfer", day) || fresh();
     } else {
       const P = practice("transfer", (d) => { const pool = trailPool(d); return pool[rand(pool.length)]; });
@@ -166,7 +165,7 @@ GAMES.kits = {
     const day = dayNumber();
     const fresh = () => ({ round: 0, answers: [], hint: false, done: false, won: false });
     let seed, state;
-    if (mode === "daily") { seed = 5000 + day; state = store.daily("kits", day) || fresh(); }
+    if (mode === "daily") { seed = dailyRef("kits", day); state = store.daily("kits", day) || fresh(); }
     else {
       const P = practice("kits", () => 1 + rand(100000));
       seed = +P.key;

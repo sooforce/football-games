@@ -1,9 +1,18 @@
 /* Football Legacy: About, Privacy, Terms, and the "What's new" sheet. */
 "use strict";
 
-const APP_VERSION = "2.3";
+const APP_VERSION = "2.4";
 const POLICY_DATE = "6 December 2026";
 const CHANGELOG = [
+  ["2.4", "December 2026", [
+    "Three new daily games: Club Legends, Who's Missing and Timeline.",
+    "Coins every day you visit, and more for longer runs.",
+    "My stats: your averages, best games and trends.",
+    "A light theme, if you prefer it (Profile, Settings).",
+    "Install the game on your iPhone or computer, straight from the website.",
+    "Android: get told when a friend beats you in a league or head-to-head.",
+    "New badges, including one for winning your friends league for a week.",
+  ]],
   ["2.3", "December 2026", [
     "Your nickname is now yours: sign in to reserve it, and use it on your phone and computer.",
     "Guests can still play everything, and appear as a guest name like Guest 1234.",
@@ -48,7 +57,7 @@ function renderAbout() {
     <p>It's built in Cyprus by sooforce, a football fan, as an independent project. It isn't affiliated with any club, league, federation or player.</p>
     <h2>Where the data comes from</h2>
     <ul>
-      <li>Player careers, season stats, market values and transfers: Transfermarkt figures from the open <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> project, seasons up to 2024/25.</li>
+      <li>Player careers, season stats, market values and transfers: Transfermarkt figures from the open <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> project, seasons up to ${lastSeason()}.</li>
       <li>Match line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a>, plus older finals checked against published match reports.</li>
       <li>Kit colours, founding years and grounds: compiled by hand.</li>
     </ul>
@@ -82,10 +91,13 @@ function renderPrivacy() {
     <p>We don't store your IP address, location, contacts or device identifiers in our database.</p>
     <h2>Why we use it</h2>
     <p>To run the leaderboards, leagues, head-to-heads and sign-in; to fix bugs and wrong puzzle answers; to understand which games people enjoy; and to keep the game fair (for example, hiding offensive nicknames). The legal basis is our legitimate interest in running the game you chose to play, and your consent when you sign in or send a message.</p>
+    <h2>Friend alerts on Android</h2>
+    <p>If you turn on "Tell me when a friend beats me", the app checks the public leaderboards about once an hour for your leagues and head-to-head rooms. It sends only your player code and those league and room codes.</p>
     <h2>Who handles it</h2>
     <ul>
       <li><b>Supabase</b> hosts the database and sign-in, on servers in Europe.</li>
-      <li><b>GitHub Pages</b> hosts the website and the app downloads.</li>
+      <li><b>GitHub Pages</b> hosts the website and the app downloads. GitHub also keeps an encrypted monthly backup of the database for 90 days.</li>
+      <li><b>Cloudflare Turnstile</b> may run a quick automatic bot check when you ask for a sign-in code, to stop abuse.</li>
     </ul>
     <p>Like any web host, these services may keep short-lived technical logs (such as IP addresses) under their own privacy policies. We don't share your data with anyone else.</p>
     <h2>How long we keep it</h2>

@@ -9,7 +9,7 @@ window.ADMIN = {
     const head = h(`<div class="admin-head"><h1 class="page-title">Admin</h1><button class="btn quiet small"><span>Sign out</span></button></div>`);
     $("button", head).onclick = () => { ACCOUNT.signOut(); location.replace("#/"); };
     app.append(head);
-    const tabs = [["reports", "Reports"], ["feedback", "Feedback"], ["usage", "Usage"], ["leagues", "Leagues"], ["players", "Nicknames"], ["errors", "Errors"]];
+    const tabs = [["reports", "Reports"], ["puzzles", "Puzzles"], ["feedback", "Feedback"], ["usage", "Usage"], ["suspicious", "Suspicious"], ["leagues", "Leagues"], ["players", "Nicknames"], ["errors", "Errors"]];
     if (!tabs.some(([k]) => k === tab)) tab = "reports";
     const seg = h(`<div class="seg admin-tabs" role="tablist">${tabs.map(([k, l]) => `<button data-t="${k}" class="${k === tab ? "on" : ""}">${l}</button>`).join("")}</div>`);
     seg.onclick = (e) => { const b = e.target.closest("button"); if (b) history.replaceState(null, "", `#/admin/${b.dataset.t}`), ADMIN.render(b.dataset.t); };
@@ -241,4 +241,149 @@ const ADMIN_TABS = {
         ${a.last.stack ? `<pre class="admin-stack">${esc(a.last.stack)}</pre>` : ""}</section>`));
     }
   },
+};
+
+/* ---------- puzzle editor ---------- */
+const EDIT_GAMES = ["top10", "legends", "lineup", "missing", "grid", "hotcold", "whoami", "career", "transfer", "kits", "timeline"];
+const SEEDED = ["kits", "timeline"];
+function describePuzzle(game, ref) {
+  if (game === "top10" || game === "legends") { const L = (game === "top10" ? S.top10 : S.legends).lists[ref]; return L ? `${L.title} (${L.sub})` : "?"; }
+  if (game === "lineup" || game === "missing") { const L = S.lineups.lineups[ref]; return L ? `${L.team}, ${L.comp} against ${L.opponent}, ${L.date}` : "?"; }
+  if (game === "grid") { const G = S.grids.grids[ref]; return G ? `${G.r.map(critLabel).join(", ")} against ${G.c.map(critLabel).join(", ")}` : "?"; }
+  if (SEEDED.includes(game)) return `Puzzle generated for that matchday (number ${ref})`;
+  const p = S.byId.get(ref); return p ? `Mystery player: ${p.n}` : `Player ${ref}`;
+}
+ADMIN_TABS.puzzles = async function (box) {
+  const ov = await ACCOUNT.api("puzzle_overrides?select=*&order=updated_at.desc");
+  const today = dayNumber();
+  box.innerHTML = "";
+  const form = h(`<section class="statblock"><h2>Find a puzzle</h2><div class="admin-pick">
+    <label class="field"><span>Game</span><select>${EDIT_GAMES.map((g) => `<option value="${g}">${esc(GAMES[g].title)}</option>`).join("")}</select></label>
+    <label class="field"><span>Matchday (today is ${today})</span><input type="number" min="1" value="${today}"></label></div>
+    <p class="note">Hiding takes effect from tomorrow, so nobody's game changes mid-day. Fixes apply as soon as players reopen the game.</p></section>`);
+  const out = h(`<div></div>`);
+  box.append(form, out);
+  const sel = $("select", form), dayIn = $("input", form);
+  const save = async (row) => {
+    await ACCOUNT.api("puzzle_overrides?on_conflict=game,ref", { method: "POST", headers: { Prefer: "resolution=merge-duplicates,return=minimal" }, body: JSON.stringify({ ...row, updated_at: new Date().toISOString() }) });
+    toast("Saved", "good");
+  };
+  const show = () => {
+    const game = sel.value, day = Math.max(1, +dayIn.value || today);
+    withExtra(() => {
+      const ref = dailyRef(game, day);
+      const key = SEEDED.includes(game) ? String(day) : String(ref);
+      const cur = (S.ov[game] || {})[key] || {};
+      const hidden = cur.hidden_from != null;
+      out.innerHTML = "";
+      const el = h(`<section class="statblock admin-item ${hidden ? "flagged" : ""}"><h2>${esc(GAMES[game].title)}, matchday ${day} ${hidden ? '<span class="pill bad">hidden</span>' : ""}</h2>
+        <p class="admin-msg">${esc(describePuzzle(game, ref))}</p><div class="actions left"><button class="btn quiet small" data-a="hide"><span>${hidden ? "Show again" : "Hide from tomorrow"}</span></button></div><div class="edit"></div></section>`);
+      $("[data-a=hide]", el).onclick = async () => {
+        if (!hidden && !confirm("Hide this puzzle from tomorrow? Players will get the next one instead.")) return;
+        try {
+          await save({ game, ref: key, hidden_from: hidden ? null : SEEDED.includes(game) ? Math.max(day, today + 1) : today + 1, patch: cur.patch || null });
+          await loadOverrides();
+          show();
+        } catch (e) { toast("Couldn't save. Check your connection.", "bad"); }
+      };
+      const edit = $(".edit", el);
+      if (game === "top10" || game === "legends") {
+        const L = (game === "top10" ? S.top10 : S.legends).lists[ref];
+        const rows = L.answers.map((a) => ({ ...a }));
+        edit.innerHTML = `<h3 class="section">Fix the answers</h3><p class="note">Change a number, or type a player's name to swap who is in that place.</p>`;
+        const list = h(`<div></div>`);
+        rows.forEach((a, i) => {
+          const p = S.byId.get(a.id);
+          const r = h(`<div class="admin-row ans"><b>${a.rank}</b><input class="who" type="text" value="${esc(p ? p.n : a.id)}" aria-label="Player"><input class="val" type="number" value="${esc(a.value ?? "")}" aria-label="Value"></div>`);
+          $(".val", r).oninput = (e) => { rows[i].value = e.target.value === "" ? null : +e.target.value; };
+          $(".who", r).onchange = (e) => {
+            const q = fold(e.target.value);
+            const hit = S.players.find((x) => x.key === q) || S.players.find((x) => x.key.includes(q));
+            if (!hit) { toast("No player found with that name", "bad"); e.target.value = p ? p.n : ""; return; }
+            rows[i].id = hit.id; e.target.value = hit.n;
+          };
+          list.append(r);
+        });
+        edit.append(list);
+        const b = h(`<button class="btn primary small"><span>Save answers</span></button>`);
+        b.onclick = async () => { try { await save({ game, ref: key, hidden_from: cur.hidden_from ?? null, patch: { answers: rows } }); await loadOverrides(); show(); } catch (e) { toast("Couldn't save.", "bad"); } };
+        edit.append(b);
+      } else if (game === "lineup" || game === "missing") {
+        const LU = S.lineups.lineups[ref];
+        const fix = {};
+        edit.innerHTML = `<h3 class="section">Fix names and numbers</h3><p class="note">Fixes the same line-up in Line-Up and Who's Missing.</p>`;
+        LU.xi.forEach((q, i) => {
+          const r = h(`<div class="admin-row ans"><b>${esc(POS_SHORT[q.pos] || "")}</b><input class="who" type="text" value="${esc(q.name)}" aria-label="Name"><input class="val" type="number" value="${esc(q.num ?? "")}" aria-label="Shirt number"></div>`);
+          $(".who", r).oninput = (e) => { (fix[i] = fix[i] || {}).name = e.target.value.trim(); fix[i].full = e.target.value.trim(); };
+          $(".val", r).oninput = (e) => { (fix[i] = fix[i] || {}).num = e.target.value === "" ? null : +e.target.value; };
+          edit.append(r);
+        });
+        const b = h(`<button class="btn primary small"><span>Save line-up</span></button>`);
+        b.onclick = async () => {
+          try {
+            const merged = { ...(((S.ov.lineup || {})[String(ref)] || {}).patch || {}).xi, ...fix };
+            await save({ game: "lineup", ref: String(ref), hidden_from: ((S.ov.lineup || {})[String(ref)] || {}).hidden_from ?? null, patch: { xi: merged } });
+            await loadOverrides(); show();
+          } catch (e) { toast("Couldn't save.", "bad"); }
+        };
+        edit.append(b);
+      }
+      out.append(el);
+    });
+  };
+  sel.onchange = show; dayIn.onchange = show;
+  show();
+  if (ov.length) {
+    box.append(h(`<h3 class="section">All fixes and hidden puzzles</h3>`));
+    for (const r of ov) box.append(h(`<div class="admin-row"><span>${esc((GAMES[r.game] || {}).title || r.game)}: ${esc(r.hidden_from != null ? `hidden from matchday ${r.hidden_from}` : "answers fixed")}<small class="muted"> (${esc(r.ref)})</small></span></div>`));
+  }
+};
+
+/* ---------- suspicious scores ---------- */
+const FAST_SECONDS = { top10: 40, legends: 40, grid: 45, lineup: 60, missing: 8, timeline: 15, hotcold: 15, whoami: 8, career: 8, transfer: 8, kits: 30 };
+ADMIN_TABS.suspicious = async function (box) {
+  const from = dayNumber() - 6;
+  const [scores, starts] = await Promise.all([
+    ACCOUNT.api(`scores?select=device,nick,game,day,pts,created_at&day=gte.${from}&game=not.in.(higherlower,speed,weekly)&limit=20000`),
+    ACCOUNT.api(`events?select=device,game,day,created_at&kind=eq.start&day=gte.${from}&limit=50000`),
+  ]);
+  const banned = new Set((await ACCOUNT.api("banned?select=device")).map((b) => b.device));
+  const startMap = new Map();
+  for (const e of starts) { const k = `${e.device}|${e.game}|${e.day}`; (startMap.get(k) || startMap.set(k, []).get(k)).push(Date.parse(e.created_at)); }
+  const per = new Map();
+  for (const s of scores) {
+    const a = per.get(s.device) || { nick: s.nick, days: new Map(), fast: [], perfect: 0 };
+    a.nick = s.nick;
+    const d = a.days.get(s.day) || [];
+    d.push(s.pts); a.days.set(s.day, d);
+    if (s.pts === 100) a.perfect++;
+    const st = (startMap.get(`${s.device}|${s.game}|${s.day}`) || []).filter((t) => t <= Date.parse(s.created_at));
+    if (st.length && s.pts >= 90) {
+      const secs = (Date.parse(s.created_at) - Math.max(...st)) / 1000;
+      if (secs < (FAST_SECONDS[s.game] || 10)) a.fast.push(`${GAMES[s.game] ? GAMES[s.game].title : s.game} ${s.pts} in ${Math.round(secs)}s`);
+    }
+    per.set(s.device, a);
+  }
+  const flagged = [...per.entries()].map(([dev, a]) => {
+    const perfectDays = [...a.days.values()].filter((xs) => xs.length >= 4 && xs.reduce((x, y) => x + y, 0) / xs.length >= 95).length;
+    const why = [];
+    if (perfectDays >= 4) why.push(`near-perfect on ${perfectDays} of the last 7 days`);
+    if (a.fast.length >= 2) why.push(`very fast: ${a.fast.slice(0, 3).join(", ")}`);
+    return { dev, nick: a.nick, why, score: perfectDays + a.fast.length };
+  }).filter((x) => x.why.length).sort((a, b) => b.score - a.score);
+  box.innerHTML = `<p class="note">Players from the last 7 days with near-perfect scores almost every day, or top scores sent within seconds of opening a game. Being listed isn't proof: some people are just very good.</p>`;
+  if (!flagged.length) box.append(h(`<p class="note"><b>Nothing suspicious right now.</b></p>`));
+  for (const f of flagged) {
+    const isHidden = banned.has(f.dev);
+    const el = h(`<section class="statblock admin-item"><h2>${esc(f.nick)} ${isHidden ? '<span class="pill bad">hidden</span>' : ""}</h2><p class="note">${esc(f.why.join("; "))}.</p>
+      <div class="actions left"><button class="btn quiet small"><span>${isHidden ? "Show again" : "Hide from leaderboards"}</span></button></div></section>`);
+    $("button", el).onclick = async () => {
+      try {
+        if (isHidden) await ACCOUNT.api(`banned?device=eq.${encodeURIComponent(f.dev)}`, { method: "DELETE" });
+        else await ACCOUNT.api("banned", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ device: f.dev, nick: f.nick }) });
+        ADMIN_TABS.suspicious(box);
+      } catch (e) { toast("That didn't work. Try again.", "bad"); }
+    };
+    box.append(el);
+  }
 };

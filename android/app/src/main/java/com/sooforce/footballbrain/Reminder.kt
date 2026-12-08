@@ -63,7 +63,7 @@ object Reminder {
         val n = NotificationCompat.Builder(ctx, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_ball)
             .setContentTitle("New matchday puzzles are out")
-            .setContentText("Nine daily puzzles are waiting. Keep your streak going.")
+            .setContentText("Today's daily puzzles are waiting. Keep your streak going.")
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

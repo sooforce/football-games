@@ -70,10 +70,29 @@ const ACCOUNT = (function () {
     return txt ? JSON.parse(txt) : null;
   }
 
-  const sendCode = (email) => {
+  /* Bot check (Cloudflare Turnstile): usually invisible; it only asks for a tap when something looks automated. */
+  let tsLoad = null;
+  function captchaToken() {
+    const key = cfg.turnstileSiteKey;
+    if (!key) return Promise.resolve(null);
+    tsLoad = tsLoad || new Promise((ok, fail) => {
+      const sc = document.createElement("script");
+      sc.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+      sc.onload = ok; sc.onerror = () => { tsLoad = null; fail(new Error("bot check didn't load")); };
+      document.head.append(sc);
+    });
+    return tsLoad.then(() => new Promise((ok, fail) => {
+      let box = $("#captcha");
+      if (!box) { box = document.createElement("div"); box.id = "captcha"; box.className = "captcha"; (document.querySelector(".account") || document.body).append(box); }
+      box.innerHTML = "";
+      window.turnstile.render(box, { sitekey: key, appearance: "interaction-only", callback: ok, "error-callback": () => fail(new Error("bot check failed")), "expired-callback": () => fail(new Error("bot check expired")) });
+    }));
+  }
+  const sendCode = async (email) => {
     try { localStorage.setItem("football-legacy:return", location.hash || "#/profile"); } catch (e) { /* ignore */ }
     const back = location.protocol === "https:" ? `?redirect_to=${encodeURIComponent(location.origin + location.pathname)}` : "";
-    return auth(`otp${back}`, { email, create_user: true });
+    const token = await captchaToken();
+    return auth(`otp${back}`, { email, create_user: true, ...(token ? { gotrue_meta_security: { captcha_token: token } } : {}) });
   };
   async function verify(email, code) {
     let j;

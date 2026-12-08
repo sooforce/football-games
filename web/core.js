@@ -64,6 +64,10 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
 /* ---------- icons ---------- */
 const I = {
+  crest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="M12 7.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/></svg>',
+  missing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>',
+  timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18"/><circle cx="6" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/><path d="M6 6v3M12 15v3M18 6v3"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 12.5l5 5 10-11"/></svg>',
   download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>',
   android: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 9h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v2.2a1.2 1.2 0 0 1-2.4 0V18h-3.2v2.2a1.2 1.2 0 0 1-2.4 0V18H7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm-3 0.6a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0zm13.6 0a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0zM7.2 8a4.8 4.8 0 0 1 2.6-3.9l-.9-1.5a.4.4 0 0 1 .7-.4l.9 1.6a5.3 5.3 0 0 1 3 0l.9-1.6a.4.4 0 0 1 .7.4l-.9 1.5A4.8 4.8 0 0 1 16.8 8zm2.8-2.1a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2zm4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
@@ -139,7 +143,7 @@ const store = {
 /* ---------- data ---------- */
 async function loadData() {
   const get = (f) => fetch(`data/${f}`).then((r) => { if (!r.ok) throw new Error(f); return r.json(); });
-  const [pl, t10, lu, hc, gr] = await Promise.all(["players.json", "top10.json", "lineups.json", "hotcold.json", "grids.json"].map(get));
+  const [pl, t10, lu, hc, gr, lg] = await Promise.all(["players.json", "top10.json", "lineups.json", "hotcold.json", "grids.json", "legends.json"].map(get));
   S.players = pl.players;
   S.clubs = pl.clubs;
   S.byId = new Map();
@@ -157,7 +161,81 @@ async function loadData() {
   }).catch(() => { S.extraLoaded = false; });
   S.secrets = hc.secrets.filter((id) => S.byId.has(id));
   S.grids = gr;
+  S.legends = lg;
+  S.meta = await fetch("data/meta.json").then((r) => (r.ok ? r.json() : {})).catch(() => ({}));
+  await loadOverrides();
 }
+/* ---------- puzzle fixes from the admin page ----------
+   Each row: game, ref (list index, player id or matchday), hidden_from (matchday) and patch (corrected data). */
+async function loadOverrides() {
+  const KEY = "football-legacy:overrides";
+  let rows = null;
+  const cfg = window.FB_CONFIG || {};
+  if (cfg.supabaseUrl) {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => ctl.abort(), 2500);
+      const r = await fetch(`${cfg.supabaseUrl}/rest/v1/puzzle_overrides?select=game,ref,hidden_from,patch`, { headers: { apikey: cfg.supabaseKey }, signal: ctl.signal });
+      clearTimeout(t);
+      if (r.ok) { rows = await r.json(); try { localStorage.setItem(KEY, JSON.stringify(rows)); } catch (e) { /* ignore */ } }
+    } catch (e) { /* offline or slow: use the last copy */ }
+  }
+  if (!rows) { try { rows = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { rows = []; } }
+  S.ov = {};
+  for (const r of rows) (S.ov[r.game] = S.ov[r.game] || {})[String(r.ref)] = r;
+  applyPatches();
+}
+function applyPatches() {
+  const lists = { top10: S.top10.lists, legends: S.legends.lists };
+  for (const [game, arr] of Object.entries(lists)) {
+    for (const [ref, r] of Object.entries(S.ov[game] || {})) {
+      const L = arr[+ref];
+      if (L && r.patch && Array.isArray(r.patch.answers)) L.answers = r.patch.answers;
+      if (L && r.patch && r.patch.title) L.title = r.patch.title;
+    }
+  }
+  for (const game of ["lineup", "missing"]) {
+    for (const [ref, r] of Object.entries(S.ov[game] || {})) {
+      const LU = S.lineups.lineups[+ref];
+      if (LU && r.patch && r.patch.xi) for (const [i, fix] of Object.entries(r.patch.xi)) if (LU.xi[+i]) Object.assign(LU.xi[+i], fix);
+    }
+  }
+}
+/** Which puzzle a game shows on a given matchday (list index, line-up index, player id or seed).
+    Games and the admin puzzle editor both use this, so they always agree. */
+function dailyRef(game, day = dayNumber()) {
+  switch (game) {
+    case "top10": {
+      const theme = THEMES[(weekNumber(day) - 1) % THEMES.length];
+      const themed = S.top10.order.filter((i) => theme.test.test(S.top10.lists[i].title));
+      return dailyIndex("top10", themed.length >= 3 ? themed : S.top10.order, day);
+    }
+    case "legends": return dailyIndex("legends", S.legends.order, day);
+    case "lineup": return dailyIndex("lineup", S.lineups.order, day);
+    case "missing": return dailyIndex("missing", shuffleSeeded(S.lineups.lineups.map((l, i) => [l, i]).filter(([l]) => l.d <= 2).map(([, i]) => i), 311), day);
+    case "grid": { const L = S.grids.legacy; return L && day <= L.until ? L.idx : dailyIndex("grid", S.grids.order, day); }
+    case "hotcold": return dailyIndex("hotcold", shuffleSeeded(secretPool(2), 7), day);
+    case "whoami": return dailyIndex("whoami", shuffleSeeded(secretPool(2), 53), day);
+    case "career": return dailyIndex("career", shuffleSeeded(careerPool(2), 31), day);
+    case "transfer": return dailyIndex("transfer", shuffleSeeded(trailPool(2), 71), day);
+    case "kits": return dailyIndex("kits", null, day, 5000 + day);
+    case "timeline": return dailyIndex("timeline", null, day, 7000 + day);
+  }
+  return null;
+}
+/** Today's puzzle for a game. Puzzles hidden from the admin page are skipped from the day they're hidden.
+    With no order (seeded games), returns the seed, or a different one when that day was hidden. */
+function dailyIndex(game, order, day, seed) {
+  const ov = (S.ov && S.ov[game]) || {};
+  const hidden = (ref) => { const r = ov[String(ref)]; return !!(r && r.hidden_from != null && r.hidden_from <= day); };
+  if (!order) return hidden(day) ? seed + 100000 : seed;
+  const n = order.length;
+  let pos = (((day - 1) % n) + n) % n;
+  for (let k = 0; k < n && hidden(order[pos]); k++) pos = (pos + 1) % n;
+  return order[pos];
+}
+/** The last complete season in the data, like "2024/25" (updated by the yearly data refresh). */
+function lastSeason() { const y = (S.meta && S.meta.last_season) || 2024; return `${y}/${String(y + 1).slice(2)}`; }
 function puzzleIndex(order, day) {
   const n = order.length;
   return order[(((day - 1) % n) + n) % n];
@@ -248,9 +326,8 @@ function secretPool(level) {
   const ids = S.secrets.filter((id) => { const p = S.byId.get(id); return p.fm >= min && p.fm < max; });
   return ids.length ? ids : S.secrets;
 }
-function dailySecret(game, salt) {
-  const order = shuffleSeeded(secretPool(2), salt);
-  return order[(dayNumber() - 1 + order.length * 100) % order.length];
+function dailySecret(game) {
+  return dailyRef(game, dayNumber());
 }
 
 /* ---------- practice puzzles, difficulty and challenge links ---------- */
@@ -384,7 +461,7 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>${window.AndroidBridge || onApple() ? "" : `<a href="${APK_URL}" rel="noopener">Android app</a>`}</nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>${window.AndroidBridge || onApple() ? "" : `<a href="${APK_URL}" rel="noopener">Android app</a>`}</nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to ${lastSeason()}, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
   $("[data-feedback]", el).onclick = () => openFeedback();
   return el;
 }
@@ -432,7 +509,7 @@ function openProfile(id) {
       <button class="close" aria-label="Close">${I.close}</button></div>
     ${p.id > 0 ? `<div class="statgrid prof-stats"><div><b>${p.a5 ?? 0}</b><span>Big-five league games</span></div><div><b>${p.g5 ?? 0}</b><span>Big-five league goals</span></div><div><b>${p.by ? now - p.by : "–"}</b><span>Age now</span></div><div><b>${(p.car || p.cl).length}</b><span>Clubs</span></div></div>` : ""}
     ${path ? `<div class="label">Career</div><ol class="career">${path}</ol>` : `<p class="note">No club history in our data for this player.</p>`}
-    <p class="note">Big-five leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1, from 1995/96 to 2024/25.</p>`);
+    <p class="note">Big-five leagues: Premier League, La Liga, Serie A, Bundesliga, Ligue 1, from 1995/96 to ${lastSeason()}.</p>`);
 }
 
 /* ---------- badges ---------- */
@@ -458,6 +535,11 @@ const BADGES = [
   ["trail_blazer", "Follow the money", "Solve a Transfer Trail with only the fees showing"],
   ["league_founder", "Chairman", "Start a friends league"],
   ["monthly_champ", "Player of the month", "Finish a month top of the leaderboard"],
+  ["legend_hunter", "Club historian", "Name all ten in Club Legends"],
+  ["sharp_eye", "Sharp eye", "Name the missing player at the first try"],
+  ["historian", "Time keeper", "Get a Timeline right at the first try"],
+  ["league_winner", "League champion", "Finish top of a friends league for a week"],
+  ["loyal", "Regular", "Open the game 14 days in a row"],
 ];
 function award(id) {
   if (store.data.badges[id]) return;
@@ -468,10 +550,13 @@ function award(id) {
 }
 
 /* ---------- finishing a daily puzzle ---------- */
-const DAILY_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits"];
+const DAILY_GAMES = ["top10", "legends", "lineup", "missing", "hotcold", "career", "grid", "whoami", "transfer", "timeline", "kits"];
 /** Records a finished daily puzzle: stats, streak badges, online leaderboard. */
-function finishDaily(game, day, won, pts) {
+function finishDaily(game, day, won, pts, detail) {
   const st = store.record(game, day, won);
+  const hist = (store.data.hist = store.data.hist || {});
+  const hg = (hist[game] = hist[game] || []);
+  if (!hg.some((x) => x[0] === day)) { hg.push([day, pts, won ? 1 : 0]); if (hg.length > 400) hg.shift(); store.save(); }
   addCoins(Math.round(pts / 10) + (won ? 5 : 0), won ? "puzzle won" : "puzzle played");
   const state = store.daily(game, day);
   if (state) { state.pts = pts; store.setDaily(game, day, state); }
@@ -480,7 +565,7 @@ function finishDaily(game, day, won, pts) {
   if (st.streak >= 7) award("streak7");
   if (st.streak >= 30) award("streak30");
   if (DAILY_GAMES.every((g) => (store.daily(g, day) || {}).done)) award("full_card");
-  if (window.ONLINE) { window.ONLINE.submit(game, day, pts, won); window.ONLINE.track("finish", game); }
+  if (window.ONLINE) { window.ONLINE.submit(game, day, pts, won, detail); window.ONLINE.track("finish", game); }
 }
 /** Sends running progress to a live head-to-head room (practice puzzles opened from a room link). */
 function liveProgress(game, pts) {
@@ -665,10 +750,42 @@ function startCountdown(el) {
 const APK_URL = "https://github.com/sooforce/football-games/releases/latest/download/FootballLegacy.apk";
 const onAndroidPhone = () => /Android/i.test(navigator.userAgent);
 const onApple = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-/** Shown on the website (never inside the app). iPhones get nothing: there's no iPhone app. */
+/* Installing: Android phones get the app file; iPhones and computers can add the website itself
+   (a "web app" that opens in its own window, works offline and keeps your progress). */
+let installPrompt = null;
+window.addEventListener("beforeinstallprompt", (e) => {
+  e.preventDefault();
+  installPrompt = e;
+  const old = $(".appcard");
+  if (old) { const n = appCard(); if (n) old.replaceWith(n); }
+});
+window.addEventListener("appinstalled", () => { installPrompt = null; toast("Football Legacy is installed", "good"); const c = $(".appcard"); if (c) c.remove(); });
+const standalone = () => (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
 function appCard() {
-  if (window.AndroidBridge || onApple()) return null;
+  if (window.AndroidBridge || standalone()) return null;
+  if (onApple()) {
+    const el = h(`<section class="appcard"><div class="appcard-ico">${I.download}</div><div class="appcard-text"><b>Add it to your Home Screen</b>
+      <span>Open Football Legacy like an app, full screen, straight from your iPhone's Home Screen.</span></div>
+      <button class="btn primary"><span>Show me how</span></button></section>`);
+    $("button", el).onclick = () => sheet(`<div class="head"><div><h2>Add to Home Screen</h2><p>In Safari, takes 10 seconds</p></div><button class="close" aria-label="Close">${I.close}</button></div>
+      <ol class="whatsnew"><li>Tap the <b>Share</b> button (the square with an arrow) at the bottom of Safari.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Football Legacy now opens from its own icon.</li></ol>
+      <p class="note">Sign in with your email inside it to keep the same nickname and progress as on your other devices.</p>`);
+    return el;
+  }
   const phone = onAndroidPhone();
+  if (!phone && installPrompt) {
+    const el = h(`<section class="appcard"><div class="appcard-ico">${I.download}</div><div class="appcard-text"><b>Install on this computer</b>
+      <span>Opens in its own window from your desktop or taskbar, and works offline. Android phone? <a href="${APK_URL}" rel="noopener">Get the Android app</a>.</span></div>
+      <button class="btn primary">${I.download}<span>Install</span></button></section>`);
+    $("button", el).onclick = async () => {
+      const ev = installPrompt;
+      if (!ev) return;
+      installPrompt = null;
+      ev.prompt();
+      try { await ev.userChoice; } catch (e) { /* ignore */ }
+    };
+    return el;
+  }
   const el = h(`<section class="appcard"><div class="appcard-ico">${I.android}</div><div class="appcard-text"><b>Get the Android app</b>
     <span>${phone ? "Daily reminders, faster loading and one tap from your home screen. Free, about 3 MB." : "Open this page on your Android phone to install it, or download the file and send it to your phone."}</span></div>
     <a class="btn primary" href="${APK_URL}" rel="noopener" data-apk>${I.download}<span>Download</span></a></section>`);
@@ -681,6 +798,95 @@ function appCard() {
       </ol><p class="note">The app tells you when there's an update. It's built from this site's public code and signed by sooforce; Play Protect may still ask you to confirm, because it isn't on the Play Store yet.</p>`), 400);
   };
   return el;
+}
+
+/* ================= THEME ================= */
+function applyTheme() {
+  const pref = store.data.theme || "dark";
+  const light = pref === "light" || (pref === "system" && window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches);
+  document.documentElement.dataset.theme = light ? "light" : "dark";
+  const m = $('meta[name="theme-color"]');
+  if (m) m.content = "#050705"; // the top bar stays dark in both themes
+  const cs = $('meta[name="color-scheme"]');
+  if (cs) cs.content = light ? "light" : "dark";
+}
+if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener?.("change", () => applyTheme());
+
+/* ================= DAILY LOGIN COINS ================= */
+function loginBonus() {
+  const day = dayNumber();
+  const L = (store.data.login = store.data.login || { last: 0, run: 0 });
+  if (L.last === day) return;
+  L.run = L.last === day - 1 ? L.run + 1 : 1;
+  L.last = day;
+  const coins = Math.min(5 + (L.run - 1), 15);
+  store.save();
+  setTimeout(() => {
+    addCoins(coins, "daily visit");
+    toast(L.run > 1 ? `+${coins} coins: day ${L.run} in a row` : `+${coins} coins for today's visit`, "good", 2600);
+  }, 900);
+  if (L.run >= 14) award("loyal");
+}
+
+/* ================= MY STATS ================= */
+/** Every finished daily puzzle, from the saved results on this device (and your account, if signed in). */
+function resultsByGame() {
+  const out = {};
+  const add = (g, d, pts, won) => {
+    const a = (out[g] = out[g] || new Map());
+    if (!a.has(d)) a.set(d, { d, pts, won });
+  };
+  for (const [g, rows] of Object.entries(store.data.hist || {})) for (const [d, pts, won] of rows) add(g, d, pts, !!won);
+  for (const [k, st] of Object.entries(store.data.daily || {})) {
+    const m = /^([a-z0-9]+):(\d+)$/.exec(k);
+    if (m && st && st.done && st.pts != null && DAILY_GAMES.includes(m[1])) add(m[1], +m[2], st.pts, !!st.won);
+  }
+  return out;
+}
+function renderStats() {
+  app.innerHTML = "";
+  app.append(h(`<h1 class="page-title">My stats</h1>`));
+  const today = dayNumber();
+  const R = resultsByGame();
+  const all = Object.values(R).flatMap((m) => [...m.values()]);
+  if (!all.length) {
+    app.append(h(`<div class="statblock"><h2>No results yet</h2><p class="note">Finish a daily puzzle and your scores, averages and trends will appear here.</p><div class="actions left"><a class="btn primary" href="#/"><span>Play today's puzzles</span></a></div></div>`));
+    app.append(footer());
+    return;
+  }
+  const avg = (xs) => (xs.length ? Math.round(xs.reduce((a, x) => a + x.pts, 0) / xs.length) : 0);
+  const last7 = all.filter((x) => x.d > today - 7), prev7 = all.filter((x) => x.d <= today - 7 && x.d > today - 14);
+  const wins = all.filter((x) => x.won).length;
+  const trend = (a, b) => (!b.length || !a.length ? "" : avg(a) > avg(b) ? `<i class="up">▲ ${avg(a) - avg(b)}</i>` : avg(a) < avg(b) ? `<i class="down">▼ ${avg(b) - avg(a)}</i>` : `<i>same</i>`);
+  app.append(h(`<section class="statblock"><h2>Overall</h2><div class="statgrid">
+    <div><b>${all.length}</b><span>Puzzles finished</span></div><div><b>${avg(all)}</b><span>Average score</span></div>
+    <div><b>${Math.round((100 * wins) / all.length)}%</b><span>Won</span></div><div><b>${avg(last7)}</b><span>Average, last 7 days ${trend(last7, prev7)}</span></div></div></section>`));
+  // Points per day, last 14 days: one series, bars from zero, value on tap.
+  const days = [];
+  for (let d = Math.max(1, today - 13); d <= today; d++) days.push({ d, v: all.filter((x) => x.d === d).reduce((a, x) => a + x.pts, 0) });
+  const max = Math.max(1, ...days.map((x) => x.v));
+  const chart = h(`<section class="statblock"><h2>Points per day</h2><p class="note" style="margin:-6px 0 10px">All daily puzzles added up, last 14 matchdays. Tap a bar for the number.</p>
+    <div class="ubars" style="grid-template-columns:repeat(${days.length},1fr)" role="img" aria-label="Points per day, highest ${max}">
+      ${days.map((x) => `<button class="ubar" style="--v:${x.v / max}" title="Matchday ${x.d}: ${x.v} points" aria-label="Matchday ${x.d}: ${x.v} points"><i></i></button>`).join("")}
+    </div><div class="uaxis"><span>Matchday ${days[0].d}</span><span>${max} max</span><span>Today</span></div><div class="utip" aria-live="polite"></div></section>`);
+  const tip = $(".utip", chart);
+  chart.addEventListener("click", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+  chart.addEventListener("mouseover", (e) => { const b = e.target.closest(".ubar"); if (b) tip.textContent = b.title; });
+  app.append(chart);
+  const rows = DAILY_GAMES.filter((g) => R[g]).map((g) => {
+    const xs = [...R[g].values()];
+    const a7 = xs.filter((x) => x.d > today - 7), p7 = xs.filter((x) => x.d <= today - 7 && x.d > today - 14);
+    return { g, n: xs.length, avg: avg(xs), best: Math.max(...xs.map((x) => x.pts)), win: Math.round((100 * xs.filter((x) => x.won).length) / xs.length), tr: trend(a7, p7) };
+  }).sort((a, b) => b.avg - a.avg);
+  app.append(h(`<section class="statblock"><h2>Game by game</h2><p class="note" style="margin:-6px 0 10px">Sorted by average score. Arrows compare the last 7 days with the 7 before.</p>
+    <table class="utable"><thead><tr><th>Game</th><th>Played</th><th>Average</th><th>Best</th><th>Won</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr><td><a href="#/${r.g}">${esc(GAMES[r.g].title)}</a></td><td>${r.n}</td><td>${r.avg} ${r.tr}</td><td>${r.best}</td><td>${r.win}%</td></tr>`).join("")}
+    </tbody></table></section>`));
+  if (rows.length) {
+    const best = rows[0], worst = rows[rows.length - 1];
+    app.append(h(`<p class="note">Your strongest game is <b>${esc(GAMES[best.g].title)}</b> (average ${best.avg}).${rows.length > 1 ? ` The most room to grow: <b>${esc(GAMES[worst.g].title)}</b> (average ${worst.avg}).` : ""}</p>`));
+  }
+  app.append(footer());
 }
 
 /* ================= PROFILE (stats, settings) ================= */
@@ -701,7 +907,7 @@ function renderProfile() {
     <div><b>${bestStreak}</b><span>Best streak</span></div><div><b>${store.data.best.hl || 0}</b><span>Best H/L run</span></div></div></section>`));
   if (ACCOUNT.enabled) app.append(ACCOUNT.block());
   app.append(settingsBlock());
-  app.append(h(`<div class="actions"><a class="btn" href="#/badges">${I.badge}<span>Badges</span></a><a class="btn" href="#/leagues">${I.users}<span>Leagues</span></a><a class="btn" href="#/halloffame">${I.star}<span>Hall of fame</span></a></div>`));
+  app.append(h(`<div class="actions"><a class="btn primary" href="#/mystats">${I.stats}<span>My stats</span></a><a class="btn" href="#/badges">${I.badge}<span>Badges</span></a><a class="btn" href="#/leagues">${I.users}<span>Leagues</span></a><a class="btn" href="#/halloffame">${I.star}<span>Hall of fame</span></a></div>`));
   app.append(h(`<h3 class="section">Game by game</h3>`));
   for (const [g, st] of stats) {
     const pct = st.played ? Math.round((100 * st.wins) / st.played) : 0;
@@ -716,8 +922,23 @@ function renderProfile() {
 }
 function settingsBlock() {
   const el = h(`<section class="statblock settings"><h2>Settings</h2>
+    <div class="themepick" role="radiogroup" aria-label="Theme"><span>Theme</span><div class="seg">${[["dark", "Dark"], ["light", "Light"], ["system", "Match my device"]].map(([k, l]) => `<button data-theme="${k}" role="radio" aria-checked="${(store.data.theme || "dark") === k}" class="${(store.data.theme || "dark") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="rivals" hidden><label class="toggle"><input type="checkbox"><span>Tell me when a friend beats me</span></label></div>
     <div class="reminder" hidden><label class="toggle"><input type="checkbox"><span>Daily reminder</span></label><input type="time" value="${esc(store.data.remindAt || "09:00")}"></div>
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);
+  el.querySelectorAll("[data-theme]").forEach((b) => (b.onclick = () => {
+    store.data.theme = b.dataset.theme;
+    store.save();
+    applyTheme();
+    el.querySelectorAll("[data-theme]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); });
+  }));
+  if (window.AndroidBridge && window.AndroidBridge.setRivals) {
+    const rb = $(".rivals", el);
+    rb.hidden = false;
+    const cb = $("input", rb);
+    cb.checked = store.data.rivals !== false;
+    cb.onchange = () => { store.data.rivals = cb.checked; store.save(); if (window.ONLINE) window.ONLINE.syncRivals(); toast(cb.checked ? "We'll tell you when a friend in your leagues or head-to-heads beats you" : "Friend alerts are off"); };
+  }
   if (window.AndroidBridge && window.AndroidBridge.setReminder) {
     const box = $(".reminder", el);
     box.hidden = false;
@@ -761,7 +982,7 @@ function renderBadges() {
 
 /* ================= ROUTER ================= */
 const ONLINE_PAGES = ["leaderboard", "h2h", "leagues", "halloffame"];
-const INFO_PAGES = { about: () => renderAbout(), privacy: () => renderPrivacy(), terms: () => renderTerms(), admin: (parts) => openAdmin(parts[1]) };
+const INFO_PAGES = { mystats: () => renderStats(), about: () => renderAbout(), privacy: () => renderPrivacy(), terms: () => renderTerms(), admin: (parts) => openAdmin(parts[1]) };
 const calmMotion = () => window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 function route() {
   if (document.startViewTransition && !calmMotion() && route._ready) {
@@ -857,6 +1078,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   $("#backBtn").onclick = () => (location.hash = "#/");
   window.addEventListener("hashchange", route);
   store.load();
+  applyTheme();
   await ACCOUNT.fromLink();
   updateCoins();
   watchConnection();
@@ -865,7 +1087,10 @@ document.addEventListener("DOMContentLoaded", async () => {
     route();
     if (window.ONLINE) window.ONLINE.trackVisit();
     showWhatsNew();
-    if (ACCOUNT.user()) ACCOUNT.pull().then((ok) => { if (ok && (location.hash === "" || location.hash === "#/")) routeNow(); });
+    loginBonus();
+    if (window.ONLINE && window.ONLINE.syncRivals) window.ONLINE.syncRivals();
+    if (window.ONLINE && window.ONLINE.checkLeagueWins) window.ONLINE.checkLeagueWins();
+    if (ACCOUNT.user()) ACCOUNT.pull().then((ok) => { if (ok && (location.hash === "" || location.hash === "#/") && $("#modal").hidden) routeNow(); });
     checkAppUpdate();
   } catch (e) {
     app.innerHTML = `<div class="loading">The game data didn't load. Check your connection and reopen the app.</div>`;

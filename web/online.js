@@ -36,7 +36,8 @@
     }
     try { localStorage.setItem(pendingKey, JSON.stringify(left)); } catch (e) { /* ignore */ }
   }
-  function submit(game, day, pts, won, raw) {
+  function submit(game, day, pts, won, detail) {
+    const raw = detail && detail.found != null ? detail.found : null; // the database re-checks points against this
     if (!enabled) return;
     queue({ game, day, pts: Math.max(0, Math.min(100, Math.round(pts))), won: !!won, raw: raw ?? null, device: device() });
     flush();
@@ -86,14 +87,16 @@
   }
 
   /* ---------- head-to-head ---------- */
-  const H2H_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "transfer", "kits"];
+  const H2H_GAMES = ["top10", "lineup", "hotcold", "career", "grid", "whoami", "legends", "missing", "timeline", "transfer", "kits"];
   function pickPuzzle(game) {
     if (game === "top10") { const ok = S.top10.lists.map((l, i) => [l, i]).filter(([l]) => (l.d ?? 1) <= 2); return ok[rand(ok.length)][1]; }
     if (game === "lineup") { const ok = S.lineups.lineups.map((l, i) => [l, i]).filter(([l]) => l.d <= 2); return ok[rand(ok.length)][1]; }
     if (game === "grid") { const ok = S.grids.grids.map((g, i) => [g, i]).filter(([g]) => g.d <= 2); return ok[rand(ok.length)][1]; }
     if (game === "career") { const pool = careerPool(2); return pool[rand(pool.length)]; }
     if (game === "transfer") { const pool = S.extraLoaded ? trailPool(2) : []; return pool.length ? pool[rand(pool.length)] : secretPool(2)[0]; }
-    if (game === "kits") return 1 + rand(100000);
+    if (game === "legends") { const ok = S.legends.lists.map((l, i) => [l, i]).filter(([l]) => l.d <= 2); return ok[rand(ok.length)][1]; }
+    if (game === "missing") { const ok = S.lineups.lineups.map((l, i) => [l, i]).filter(([l]) => l.d <= 2); return ok[rand(ok.length)][1]; }
+    if (game === "kits" || game === "timeline") return 1 + rand(100000);
     const pool = secretPool(2);
     return pool[rand(pool.length)];
   }
@@ -168,6 +171,10 @@
     if (!enabled || !nick()) return;
     try {
       await api("room_results", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ code, device: device(), nick: nick(), pts: Math.max(0, Math.min(100, Math.round(pts))) }) });
+      const rooms = (store.data.rooms = (store.data.rooms || []).filter((r) => r.code !== code && r.at > Date.now() - 3 * 864e5));
+      rooms.push({ code, at: Date.now() });
+      store.save();
+      syncRivals();
       toast("Result sent to the room", "good");
       setTimeout(() => { location.hash = `#/h2h/${code}`; }, 1600);
     } catch (e) { toast("Couldn't send your result to the room", "bad"); }
@@ -247,6 +254,7 @@
     await api("league_members", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ code, device: device(), nick: nick() }) });
     if (!store.data.leagues.includes(code)) store.data.leagues.push(code);
     store.save();
+    syncRivals();
   }
   async function renderLeagues() {
     app.innerHTML = "";
@@ -381,6 +389,43 @@
     else renderLobby();
   }
 
-  window.ONLINE = { enabled, submit, render, roomResult, flush, track, trackVisit, live, liveStrip, stopTimers, feedback };
+  /* ---------- Android: "a friend beat you" alerts ---------- */
+  function syncRivals() {
+    const B = window.AndroidBridge;
+    if (!enabled || !B || !B.setRivals) return;
+    const rooms = (store.data.rooms || []).filter((r) => r.at > Date.now() - 3 * 864e5).map((r) => r.code);
+    const cfgJson = JSON.stringify({ url: cfg.supabaseUrl, apikey: cfg.supabaseKey, key: device(), rooms, leagues: store.data.leagues || [] });
+    try { B.setRivals(cfgJson, store.data.rivals !== false && (rooms.length > 0 || (store.data.leagues || []).length > 0)); } catch (e) { /* older app */ }
+  }
+
+  /* ---------- weekly league winner ----------
+     Once a week, look at last week's table in each of your leagues. Top spot (with points) earns the badge. */
+  async function checkLeagueWins() {
+    const week = weekNumber();
+    if (!enabled || week < 2 || store.data.leagueWeekChecked === week || !(store.data.leagues || []).length) return;
+    const from = (week - 2) * 7 + 1, to = (week - 1) * 7;
+    const me = device();
+    const won = [];
+    try {
+      for (const code of store.data.leagues) {
+        const members = await api(`league_members?code=eq.${code}&select=device`);
+        const devs = (members || []).map((m) => m.device);
+        if (devs.length < 2 || !devs.includes(me)) continue;
+        const rows = await api(`daily_board?select=device,total&device=in.(${devs.map(encodeURIComponent).join(",")})&day=gte.${from}&day=lte.${to}`);
+        const tot = new Map();
+        for (const r of rows || []) tot.set(r.device, (tot.get(r.device) || 0) + r.total);
+        const ranked = [...tot.entries()].sort((a, b) => b[1] - a[1]);
+        if (ranked.length && ranked[0][0] === me && ranked[0][1] > 0 && (ranked.length < 2 || ranked[1][1] < ranked[0][1])) won.push(code);
+      }
+      store.data.leagueWeekChecked = week;
+      store.save();
+      if (won.length) {
+        award("league_winner");
+        setTimeout(() => toast(`You won last week in ${plural(won.length, "league")}!`, "good", 3500), 2500);
+      }
+    } catch (e) { /* offline: try again next time */ }
+  }
+
+  window.ONLINE = { checkLeagueWins, syncRivals, enabled, submit, render, roomResult, flush, track, trackVisit, live, liveStrip, stopTimers, feedback };
   window.addEventListener("online", flush);
 })();
