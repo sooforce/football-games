@@ -42,7 +42,9 @@ jobs:
         working-directory: android
         run: gradle assembleRelease --stacktrace
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/release/app-release.apk FootballLegacy-${{ github.run_number }}.apk
+        run: |
+          cp android/app/build/outputs/apk/release/app-release.apk FootballLegacy-${{ github.run_number }}.apk
+          cp android/app/build/outputs/apk/release/app-release.apk FootballLegacy.apk
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
@@ -51,7 +53,9 @@ jobs:
           body: |
             Download the APK below on your Android phone and open it to install.
             Web version: https://sooforce.github.io/football-games/
-          files: FootballLegacy-${{ github.run_number }}.apk
+          files: |
+            FootballLegacy-${{ github.run_number }}.apk
+            FootballLegacy.apk
           make_latest: true
 
   website:

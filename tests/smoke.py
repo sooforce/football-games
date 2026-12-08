@@ -112,6 +112,7 @@ async def main():
         await pg.goto(BASE + "#/")
         await pg.wait_for_selector(".fixtures", timeout=15000)
         check(await pg.locator(".fixture").count() >= 9, "home lists the daily games")
+        check(await pg.locator(".appcard a[href$='FootballLegacy.apk']").count() == 1, "website offers the Android app")
         await shot("home")
 
         print("Tutorial")

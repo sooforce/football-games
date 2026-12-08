@@ -1,9 +1,14 @@
 /* Football Legacy: About, Privacy, Terms, and the "What's new" sheet. */
 "use strict";
 
-const APP_VERSION = "2.2";
+const APP_VERSION = "2.3";
 const POLICY_DATE = "6 December 2026";
 const CHANGELOG = [
+  ["2.3", "December 2026", [
+    "Your nickname is now yours: sign in to reserve it, and use it on your phone and computer.",
+    "Guests can still play everything, and appear as a guest name like Guest 1234.",
+    "Get the Android app straight from the website.",
+  ]],
   ["2.2", "December 2026", [
     "Sign in with your email to keep your progress, coins and streaks on every device.",
     "New About, Privacy policy and Terms pages.",

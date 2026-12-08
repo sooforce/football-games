@@ -64,6 +64,8 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
 /* ---------- icons ---------- */
 const I = {
+  download: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5L12 15l4.5-4.5"/><path d="M5 19h14"/></svg>',
+  android: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 9h10a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-1v2.2a1.2 1.2 0 0 1-2.4 0V18h-3.2v2.2a1.2 1.2 0 0 1-2.4 0V18H7a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zm-3 0.6a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0zm13.6 0a1.2 1.2 0 0 1 2.4 0v5a1.2 1.2 0 0 1-2.4 0zM7.2 8a4.8 4.8 0 0 1 2.6-3.9l-.9-1.5a.4.4 0 0 1 .7-.4l.9 1.6a5.3 5.3 0 0 1 3 0l.9-1.6a.4.4 0 0 1 .7.4l-.9 1.5A4.8 4.8 0 0 1 16.8 8zm2.8-2.1a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2zm4 0a.6.6 0 1 0 0 1.2.6.6 0 0 0 0-1.2z"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
   stats: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 20V11M12 20V5M18 20v-6"/></svg>',
   lens: '<svg class="lens" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>',
@@ -383,7 +385,7 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a></nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>${window.AndroidBridge || onApple() ? "" : `<a href="${APK_URL}" rel="noopener">Android app</a>`}</nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> (seasons to 2024/25, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
   $("[data-feedback]", el).onclick = () => openFeedback();
   return el;
 }
@@ -634,6 +636,8 @@ function renderHome() {
     <a class="tile-link" href="#/badges">${I.badge}<b>Badges</b><span>${Object.keys(store.data.badges).length} of ${BADGES.length}</span></a>
     <a class="tile-link" href="#/profile">${I.user}<b>Profile</b><span>${esc(playerNick())}</span></a>
   </nav>`));
+  const card = appCard();
+  if (card) { app.append(h(`<h3 class="section">Play on your phone</h3>`)); app.append(card); }
   app.append(footer());
 }
 function statusPill(game, day, fmt) {
@@ -657,6 +661,28 @@ function startCountdown(el) {
     if (dayNumber() !== day) { route(); return; }
     el.textContent = countdownText();
   }, 1000);
+}
+
+/* ================= ANDROID APP DOWNLOAD (website only) ================= */
+const APK_URL = "https://github.com/sooforce/football-games/releases/latest/download/FootballLegacy.apk";
+const onAndroidPhone = () => /Android/i.test(navigator.userAgent);
+const onApple = () => /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+/** Shown on the website (never inside the app). iPhones get nothing: there's no iPhone app. */
+function appCard() {
+  if (window.AndroidBridge || onApple()) return null;
+  const phone = onAndroidPhone();
+  const el = h(`<section class="appcard"><div class="appcard-ico">${I.android}</div><div class="appcard-text"><b>Get the Android app</b>
+    <span>${phone ? "Daily reminders, faster loading and one tap from your home screen. Free, about 3 MB." : "Open this page on your Android phone to install it, or download the file and send it to your phone."}</span></div>
+    <a class="btn primary" href="${APK_URL}" rel="noopener" data-apk>${I.download}<span>Download</span></a></section>`);
+  $("[data-apk]", el).onclick = () => {
+    setTimeout(() => sheet(`<div class="head"><div><h2>Installing the app</h2><p>Takes about a minute</p></div><button class="close" aria-label="Close">${I.close}</button></div>
+      <ol class="whatsnew">
+        <li>Wait for <b>FootballLegacy.apk</b> to finish downloading, then open it from your notifications or Downloads.</li>
+        <li>If your phone asks, allow your browser to install apps ("Install unknown apps"), then go back and tap <b>Install</b>.</li>
+        <li>Open Football Legacy. Sign in with the same email to bring your nickname and progress with you.</li>
+      </ol><p class="note">The app tells you when there's an update. It's built from this site's public code and signed by sooforce; Play Protect may still ask you to confirm, because it isn't on the Play Store yet.</p>`), 400);
+  };
+  return el;
 }
 
 /* ================= PROFILE (stats, settings) ================= */
