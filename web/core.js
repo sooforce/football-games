@@ -290,9 +290,9 @@ function challengeBanner(game) {
 }
 function challengeButton(game, key, scoreText) {
   return button("Challenge a friend", I.swords, "", () => {
-    const name = store.data.nick || "A friend";
+    const name = isGuest() ? "A friend" : playerNick();
     const url = `${SITE_URL}#/${game}/practice?p=${encodeURIComponent(key)}&s=${encodeURIComponent(scoreText)}&n=${encodeURIComponent(name)}`;
-    share(`I scored ${scoreText} on this ${GAMES[game].title} puzzle in Football Brain. Can you beat me?\n${url}`);
+    share(`I scored ${scoreText} on this ${GAMES[game].title} puzzle in ${APP_NAME}. Can you beat me?\n${url}`);
     award("challenger");
   });
 }
@@ -632,7 +632,7 @@ function renderHome() {
     <a class="tile-link" href="#/h2h">${I.swords}<b>Head-to-head</b><span>Same puzzle, live</span></a>
     <a class="tile-link" href="#/halloffame">${I.star}<b>Hall of fame</b><span>Monthly champions</span></a>
     <a class="tile-link" href="#/badges">${I.badge}<b>Badges</b><span>${Object.keys(store.data.badges).length} of ${BADGES.length}</span></a>
-    <a class="tile-link" href="#/profile">${I.user}<b>Profile</b><span>${store.data.nick ? esc(store.data.nick) : "Set a nickname"}</span></a>
+    <a class="tile-link" href="#/profile">${I.user}<b>Profile</b><span>${esc(playerNick())}</span></a>
   </nav>`));
   app.append(footer());
 }
@@ -662,7 +662,7 @@ function startCountdown(el) {
 /* ================= PROFILE (stats, settings) ================= */
 function renderProfile() {
   app.innerHTML = "";
-  const nick = store.data.nick;
+  const nick = playerNick();
   const today = dayNumber();
   const stats = DAILY_GAMES.map((g) => [g, store.stat(g)]);
   const played = stats.reduce((a, [, s]) => a + s.played, 0);
@@ -692,19 +692,8 @@ function renderProfile() {
 }
 function settingsBlock() {
   const el = h(`<section class="statblock settings"><h2>Settings</h2>
-    <label class="field"><span>Nickname for leaderboards, leagues and challenges</span><input type="text" maxlength="16" placeholder="Choose a nickname" value="${esc(store.data.nick || "")}"></label>
     <div class="reminder" hidden><label class="toggle"><input type="checkbox"><span>Daily reminder</span></label><input type="time" value="${esc(store.data.remindAt || "09:00")}"></div>
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);
-  const nick = $("input[type=text]", el);
-  nick.addEventListener("change", () => {
-    const raw = nick.value.trim();
-    const v = cleanNick(raw);
-    if (raw && !v) { nick.value = store.data.nick || ""; return; }
-    nick.value = v;
-    store.data.nick = v;
-    store.save();
-    toast(v ? `Nickname saved: ${v}` : "Nickname removed");
-  });
   if (window.AndroidBridge && window.AndroidBridge.setReminder) {
     const box = $(".reminder", el);
     box.hidden = false;

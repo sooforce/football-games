@@ -62,7 +62,7 @@ function renderPrivacy() {
     <p>Your progress, stats, streaks, coins, badges, settings and nickname are saved in your browser or app storage. Clearing the app's data or your browser storage deletes them, unless you've signed in (see below).</p>
     <h2>What is sent to our online database</h2>
     <ul>
-      <li><b>Nickname</b> you choose, shown on leaderboards, leagues and head-to-heads. Please don't use your real full name.</li>
+      <li><b>Nickname</b>: guests appear as an automatic name like "Guest 1234". Signed-in players choose a nickname that's reserved for their account and shown on leaderboards, leagues and head-to-heads. Please don't use your real full name.</li>
       <li><b>A random device code</b> created by the app. It doesn't identify you or your phone outside Football Legacy.</li>
       <li><b>Puzzle results</b>: points, the game and the day.</li>
       <li><b>Anonymous usage counts</b>: visits, games opened and finished, and whether you use the website or the app.</li>

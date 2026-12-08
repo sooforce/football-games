@@ -15,6 +15,19 @@ function cleanNick(v) {
   return v;
 }
 
+/* ---------- player identity ----------
+   Guests play as "Guest 1234" (worked out from the device code; the database does the same).
+   A chosen nickname belongs to an account, so it's the same on every device and nobody else can use it. */
+function guestName(d) {
+  d = String(d || "");
+  let s = 0;
+  for (let i = 0; i < d.length; i++) s += d.charCodeAt(i) * (i + 1);
+  return `Guest ${1000 + (s % 9000)}`;
+}
+const isGuest = () => !ACCOUNT.user();
+const playerKey = () => (ACCOUNT.user() ? ACCOUNT.user().id : store.data.device);
+const playerNick = () => (ACCOUNT.user() ? store.data.claimedNick || guestName(ACCOUNT.user().id) : guestName(store.data.device));
+
 const ADMIN_ACTIVE_KEY = "football-legacy:admin-active";
 const ADMIN_IDLE_MS = 5 * 60 * 1000;
 function markAdminActive() { try { localStorage.setItem(ADMIN_ACTIVE_KEY, String(Date.now())); } catch (e) { /* ignore */ } }
@@ -67,11 +80,41 @@ const ACCOUNT = (function () {
     try { j = await auth("verify", { type: "email", email, token: code }); }
     catch (e) { j = await auth("verify", { type: "signup", email, token: code }); }
     keep(j);
+    await afterSignIn();
     await pull(true);
+  }
+  async function loadNick() {
+    try {
+      const rows = await api("nicknames?select=nick");
+      store.data.claimedNick = rows && rows[0] ? rows[0].nick : "";
+      store.save();
+    } catch (e) { /* offline */ }
+  }
+  async function claimNick(v) {
+    const r = await fetch(`${cfg.supabaseUrl}/rest/v1/rpc/claim_nick`, {
+      method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json" }, body: JSON.stringify({ p_nick: v }),
+    });
+    const t = await r.text();
+    if (!r.ok) { const j = t ? JSON.parse(t) : {}; throw new Error(/taken/i.test(j.message || "") ? "taken" : "not allowed"); }
+    store.data.claimedNick = JSON.parse(t);
+    store.save();
+    return store.data.claimedNick;
+  }
+  /** On sign-in: pick up your nickname (or claim the one you used before), and move your leagues to the account. */
+  async function afterSignIn() {
+    await loadNick();
+    const old = store.data.nick;
+    if (!store.data.claimedNick && old && !/^guest/i.test(old)) {
+      try { await claimNick(old); } catch (e) { setTimeout(() => toast(`"${old}" is already taken. Choose another nickname on your profile.`, "", 4500), 800); }
+    }
+    for (const code of store.data.leagues || []) {
+      fetch(`${cfg.supabaseUrl}/rest/v1/league_members`, { method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", Prefer: "return=minimal" },
+        body: JSON.stringify({ code, device: playerKey(), nick: playerNick() }) }).catch(() => {});
+    }
   }
 
   /* ---------- progress sync ---------- */
-  const LOCAL_ONLY = ["remind", "remindAt", "lastVersion"];
+  const LOCAL_ONLY = ["remind", "remindAt", "lastVersion", "device", "claimedNick"];
   function syncable() {
     const d = {};
     for (const [k, v] of Object.entries(store.data)) if (!LOCAL_ONLY.includes(k)) d[k] = v;
@@ -95,8 +138,7 @@ const ACCOUNT = (function () {
     out.leagues = [...new Set([...(remote.leagues || []), ...(local.leagues || [])])];
     out.coins = Math.max(local.coins || 0, remote.coins || 0);
     out.nick = local.nick || remote.nick;
-    // One leaderboard identity for every device you sign in on.
-    out.device = remote.device || local.device;
+    out.device = local.device; // the guest code stays per device; signed-in scores use the account
     return out;
   }
   let pushTimer = null, pulling = false;
@@ -139,6 +181,7 @@ const ACCOUNT = (function () {
     // End the session on the server too, so its refresh token can't be reused.
     if (session && session.access) fetch(`${cfg.supabaseUrl}/auth/v1/logout`, { method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${session.access}` } }).catch(() => {});
     saveSession(null);
+    if (store.data.claimedNick) { store.data.claimedNick = ""; store.save(); }
     try { localStorage.removeItem(ADMIN_ACTIVE_KEY); } catch (e) { /* ignore */ }
   }
   async function deleteAccount() {
@@ -152,18 +195,32 @@ const ACCOUNT = (function () {
     const draw = (step, email) => {
       if (session) {
         const when = session.synced ? new Date(session.synced).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "not yet";
-        el.innerHTML = `<h2>Your account</h2><p class="note">Signed in as <b>${esc(session.email || "")}</b>. Your progress, coins, streaks and badges sync to every device you sign in on. Last synced: ${when}.</p>
+        el.innerHTML = `<h2>Your account</h2><p class="note">Signed in as <b>${esc(session.email || "")}</b>. Your nickname, progress, coins, streaks and badges are the same on every device you sign in on. Last synced: ${when}.</p>
+          <form class="authform nickclaim"><label class="field"><span>Your nickname (only you can use it)</span><input type="text" maxlength="16" minlength="2" required placeholder="Choose a nickname" value="${esc(store.data.claimedNick || "")}"></label>
+          <button class="btn primary" type="submit"><span>${store.data.claimedNick ? "Change nickname" : "Save nickname"}</span></button></form>
           <div class="actions left"><button class="btn" data-a="sync"><span>Sync now</span></button><button class="btn quiet" data-a="out"><span>Sign out</span></button><button class="btn quiet danger" data-a="del"><span>Delete my account</span></button></div>`;
+        const nf = $(".nickclaim", el);
+        nf.onsubmit = async (e) => {
+          e.preventDefault();
+          const raw = $("input", nf).value.trim();
+          const v = cleanNick(raw);
+          if (!v) return;
+          if (v.length < 2 || /^guest/i.test(v)) return toast("Choose a nickname with at least 2 letters that doesn't start with Guest.", "bad", 3000);
+          if (v === store.data.claimedNick) return toast("That's already your nickname");
+          $("button", nf).disabled = true;
+          try { await claimNick(v); toast(`Nickname saved: ${v}`, "good"); route(); }
+          catch (err) { $("button", nf).disabled = false; toast(err.message === "taken" ? `"${v}" is taken. Try another one.` : !navigator.onLine ? "You're offline. Try again when you're back online." : "That nickname isn't allowed. Please pick another.", "bad", 3500); }
+        };
       } else if (step === "code") {
         el.innerHTML = `<h2>Enter your code</h2><p class="note">We sent a sign-in code to <b>${esc(email)}</b>. It can take a minute to arrive; check spam too.</p>
           <form class="authform"><label class="field"><span>Code from the email</span><input inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6,10}" maxlength="10" required placeholder="123456"></label>
           <button class="btn primary" type="submit"><span>Sign in</span></button></form><button class="linkbtn" data-a="back">Use a different email</button>`;
       } else {
-        el.innerHTML = `<h2>Keep your progress safe</h2><p class="note">Sign in with your email to keep your streaks, coins and badges if you change phone, and to play on the app and the website with the same progress. No password: we email you a code. Optional.</p>
+        el.innerHTML = `<h2>Choose your nickname</h2><p class="note">You're playing as <b>${esc(guestName(store.data.device))}</b>. Sign in with your email to pick a nickname that's only yours, and to keep the same nickname, progress, coins and streaks on your phone and computer. No password: we email you a code.</p>
           <form class="authform"><label class="field"><span>Email</span><input type="email" autocomplete="email" required placeholder="you@example.com"></label>
           <button class="btn primary" type="submit"><span>Email me a code</span></button></form>`;
       }
-      const form = $("form", el);
+      const form = $("form:not(.nickclaim)", el);
       if (form) form.onsubmit = async (e) => {
         e.preventDefault();
         const input = $("input", form), btn = $("button", form);
@@ -209,13 +266,14 @@ const ACCOUNT = (function () {
       const user = await r.json();
       if (!r.ok) throw new Error("bad link");
       keep({ access_token: q.get("access_token"), refresh_token: q.get("refresh_token"), expires_in: +q.get("expires_in") || 3600, user });
+      await afterSignIn();
       await pull();
       setTimeout(() => toast("Signed in. Your progress is synced.", "good"), 600);
     } catch (e) { setTimeout(() => toast("That sign-in link didn't work. Ask for a new code below.", "bad", 4000), 600); }
     return true;
   }
 
-  return { enabled, api, fromLink, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
+  return { enabled, api, fromLink, claimNick, loadNick, token, sendCode, verify, pull, push, schedulePush, signOut, block, user: () => session };
 })();
 
 /* Push progress a moment after it changes. */

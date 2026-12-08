@@ -220,3 +220,29 @@ revoke execute on function public.admin_rename_league(text, text) from public, a
 revoke execute on function public.admin_delete_league(text) from public, anon;
 revoke execute on function public.admin_remove_member(bigint) from public, anon;
 grant execute on function public.admin_rename_league(text, text), public.admin_delete_league(text), public.admin_remove_member(bigint) to authenticated;
+
+-- Reserved nicknames: guests play as "Guest 1234"; a chosen nickname belongs to one account.
+create or replace function public.guest_name(d text) returns text language sql immutable set search_path = '' as $$ select 'Guest ' || (1000 + coalesce((select sum(ascii(substr(d, i, 1)) * i) from generate_series(1, length(d)) as i), 0) % 9000)::text $$;
+create table if not exists public.nicknames (user_id uuid primary key references auth.users(id) on delete cascade, nick text not null check (char_length(nick) between 2 and 16), updated_at timestamptz not null default now());
+create unique index if not exists nicknames_unique on public.nicknames (lower(nick));
+alter table public.nicknames enable row level security;
+drop policy if exists "read own nickname" on public.nicknames;
+create policy "read own nickname" on public.nicknames for select to authenticated using (user_id = (select auth.uid()));
+grant select on public.nicknames to authenticated;
+create or replace function public.claim_nick(p_nick text) returns text language plpgsql security definer set search_path = '' as $$ declare u uuid := auth.uid(); v text := btrim(coalesce(p_nick, '')); begin if u is null then raise exception 'sign in first'; end if; if char_length(v) not between 2 and 16 or v !~ '^[[:alnum:] _.-]+$' or not public.nick_ok(v) or v ~* '^guest' or v ~* '(admin|moderator|football ?legacy|official)' then raise exception 'not allowed'; end if; if exists (select 1 from public.nicknames where lower(nick) = lower(v) and user_id <> u) then raise exception 'taken'; end if; insert into public.nicknames (user_id, nick) values (u, v) on conflict (user_id) do update set nick = excluded.nick, updated_at = now(); return v; exception when unique_violation then raise exception 'taken'; end $$;
+revoke execute on function public.claim_nick(text) from public, anon;
+grant execute on function public.claim_nick(text) to authenticated;
+create or replace function public.set_identity() returns trigger language plpgsql security definer set search_path = '' as $$ declare u uuid := auth.uid(); begin if u is not null then new.device := u::text; new.nick := coalesce((select nick from public.nicknames where user_id = u), public.guest_name(u::text)); elsif new.device ~* '^[0-9a-f]{8}-[0-9a-f]{4}-' then raise exception 'sign in to play as this player'; else new.nick := public.guest_name(new.device); end if; return new; end $$;
+drop trigger if exists aa_identity on public.scores;
+create trigger aa_identity before insert on public.scores for each row execute function public.set_identity();
+drop trigger if exists aa_identity on public.room_results;
+create trigger aa_identity before insert on public.room_results for each row execute function public.set_identity();
+drop trigger if exists aa_identity on public.room_live;
+create trigger aa_identity before insert on public.room_live for each row execute function public.set_identity();
+drop trigger if exists aa_identity on public.league_members;
+create trigger aa_identity before insert on public.league_members for each row execute function public.set_identity();
+drop trigger if exists aa_identity on public.feedback;
+create trigger aa_identity before insert on public.feedback for each row execute function public.set_identity();
+create or replace function public.set_host() returns trigger language plpgsql security definer set search_path = '' as $$ declare u uuid := auth.uid(); begin if u is not null then new.host := coalesce((select nick from public.nicknames where user_id = u), public.guest_name(u::text)); elsif new.host !~ '^Guest [0-9]{4}$' then new.host := 'Guest'; end if; return new; end $$;
+drop trigger if exists aa_identity on public.rooms;
+create trigger aa_identity before insert on public.rooms for each row execute function public.set_host();

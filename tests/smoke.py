@@ -50,6 +50,11 @@ async def fake_db(route):
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
+    if "rpc/claim_nick" in u:
+        nick = json.loads(req.post_data or "{}").get("p_nick", "")
+        if nick == "TakenName":
+            return await route.fulfill(status=400, body=json.dumps({"message": "taken"}), headers={"content-type": "application/json"})
+        return await route.fulfill(status=200, body=json.dumps(nick), headers={"content-type": "application/json"})
     if "rpc/admin_opened" in u:
         body = {"admin": True, "ip_ok": True} if IS_ADMIN["v"] == True else {"admin": True, "ip_ok": False} if IS_ADMIN["v"] == "ip" else {"admin": False}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
@@ -157,12 +162,13 @@ async def main():
         await pg.goto(BASE + "#/usage")
         await pg.wait_for_timeout(500)
         check(await pg.locator(".ubars").count() == 0, "usage stats are not public")
-        print("Nickname filter")
+        print("Guest identity")
+        await pg.goto(BASE + "#/leaderboard")
+        await pg.wait_for_timeout(400)
+        guest = await pg.evaluate("guestName(store.data.device)")
+        check(guest in await pg.inner_text(".banner.identity"), "guests see their guest name on boards")
         await pg.goto(BASE + "#/profile")
-        await pg.fill(".settings input[type=text]", "sh1tface")
-        await pg.keyboard.press("Tab")
-        await pg.wait_for_timeout(200)
-        check(await pg.evaluate("store.data.nick") == "Tester", "offensive nickname is refused")
+        check(guest in await pg.inner_text("#app h1"), "profile shows the guest name")
 
         print("Sign in and sync")
         await pg.fill(".account input[type=email]", "fan@example.com")
@@ -172,7 +178,16 @@ async def main():
         await pg.click(".account button[type=submit]")
         await pg.wait_for_timeout(800)
         check(await pg.evaluate("store.data.coins") == 999, "progress merges from the account")
-        check(await pg.evaluate("store.data.device") == "synced-device-1", "leaderboard identity follows the account")
+        check(await pg.evaluate("store.data.claimedNick") == "Tester", "the nickname used before is claimed on sign-in")
+        check(await pg.evaluate("playerKey()") == "00000000-0000-0000-0000-000000000001", "signed-in scores use the account")
+        await pg.fill(".nickclaim input", "sh1tface")
+        await pg.click(".nickclaim button")
+        await pg.wait_for_timeout(300)
+        check(await pg.evaluate("store.data.claimedNick") == "Tester", "offensive nickname is refused")
+        await pg.fill(".nickclaim input", "TakenName")
+        await pg.click(".nickclaim button")
+        await pg.wait_for_timeout(500)
+        check(await pg.evaluate("store.data.claimedNick") == "Tester" and "taken" in await pg.inner_text("#toast"), "a nickname someone else owns is refused")
         await shot("profile-signed-in")
 
         print("Admin")

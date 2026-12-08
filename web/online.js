@@ -7,13 +7,14 @@
   const headers = { apikey: cfg.supabaseKey, "Content-Type": "application/json" };
 
   async function api(path, opts = {}) {
-    const r = await fetch(`${cfg.supabaseUrl}/rest/v1/${path}`, { ...opts, headers: { ...headers, ...(opts.headers || {}) } });
+    const auth = typeof ACCOUNT !== "undefined" && ACCOUNT.user() ? await ACCOUNT.token() : null; // signed-in players send their account
+    const r = await fetch(`${cfg.supabaseUrl}/rest/v1/${path}`, { ...opts, headers: { ...headers, ...(auth ? { Authorization: `Bearer ${auth}` } : {}), ...(opts.headers || {}) } });
     if (!r.ok && r.status !== 409) throw new Error(`${r.status}`);
     const t = await r.text();
     return t ? JSON.parse(t) : null;
   }
-  const nick = () => store.data.nick;
-  const device = () => store.data.device;
+  const nick = () => playerNick();
+  const device = () => playerKey();
 
   /* ---------- scores ---------- */
   const pendingKey = "football-brain:pending";
@@ -41,21 +42,9 @@
     flush();
   }
 
-  /* ---------- nickname prompt ---------- */
-  function nickForm(onDone) {
-    const el = h(`<form class="statblock nickform"><h2>Pick a nickname</h2><p class="note">It's shown on leaderboards and in head-to-heads. No account needed.</p>
-      <label class="field"><input type="text" maxlength="16" required placeholder="e.g. SooForce" value="${esc(nick() || "")}"></label>
-      <button class="btn primary" type="submit"><span>Save nickname</span></button></form>`);
-    el.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const v = cleanNick($("input", el).value);
-      if (!v) return;
-      store.data.nick = v;
-      store.save();
-      flush();
-      onDone();
-    });
-    return el;
+  /* ---------- who you play as ---------- */
+  function identityNote() {
+    return h(`<div class="banner identity">${I.user}<span>You're playing as <b>${esc(nick())}</b>. <a href="#/profile">Sign in</a> to choose a nickname that's only yours, on every device.</span></div>`);
   }
   function offline(msg) {
     return h(`<div class="statblock"><h2>Can't reach the leaderboard</h2><p class="note">${esc(msg)}</p></div>`);
@@ -65,8 +54,8 @@
   async function renderBoard(tab) {
     app.innerHTML = "";
     app.append(h(`<h1 class="page-title">Leaderboard</h1>`));
-    app.append(h(`<p class="note">Points from every daily puzzle (up to 100 each), the weekly challenge, and your best Higher or Lower and Speed runs of the day. Scores count once you have a nickname.</p>`));
-    if (!nick()) app.append(nickForm(() => renderBoard(tab)));
+    app.append(h(`<p class="note">Points from every daily puzzle (up to 100 each), the weekly challenge, and your best Higher or Lower and Speed runs of the day.</p>`));
+    if (isGuest()) app.append(identityNote());
     const seg = h(`<div class="seg" style="margin-top:14px"><button data-t="today" class="${tab === "today" ? "on" : ""}">Today</button><button data-t="week" class="${tab === "week" ? "on" : ""}">This week</button></div>`);
     seg.onclick = (e) => { const b = e.target.closest("button"); if (b) renderBoard(b.dataset.t); };
     app.append(seg);
@@ -114,7 +103,7 @@
     app.innerHTML = "";
     app.append(h(`<h1 class="page-title">Head-to-head</h1>`));
     app.append(h(`<p class="note">Start a room, send the link, and you both play the same puzzle. Results appear live for everyone in the room.</p>`));
-    if (!nick()) { app.append(nickForm(renderLobby)); app.append(footer()); return; }
+    if (isGuest()) app.append(identityNote());
     app.append(h(`<h3 class="section">Start a room</h3>`));
     const grid = h(`<div class="tiles"></div>`);
     for (const g of H2H_GAMES) {
@@ -155,7 +144,6 @@
     const link = `${SITE_URL}#/h2h/${code}`;
     app.innerHTML = "";
     app.append(h(`<header class="question" style="--game:${g.color}"><div class="kicker">Head-to-head, room ${esc(code)}</div><h1>${esc(g.title)}</h1><p>Started by ${esc(room.host)}. Everyone in the room gets the same puzzle.</p></header>`));
-    if (!nick()) { app.append(nickForm(() => renderRoom(code))); return; }
     const act = h(`<div class="actions" style="margin-top:0"></div>`);
     act.append(button("Play the puzzle", g.icon, "primary", () => { location.hash = playUrl; }));
     act.append(button("Invite a friend", I.share, "", () => share(`Head-to-head on Football Legacy: ${g.title}, room ${code}. Same puzzle, let's see who wins.\n${link}`)));
@@ -264,7 +252,7 @@
     app.innerHTML = "";
     app.append(h(`<h1 class="page-title">Friends leagues</h1>`));
     app.append(h(`<p class="note">Your own table with friends. Points come from everyone's daily puzzles; the table resets each week, and the season table runs all month.</p>`));
-    if (!nick()) { app.append(nickForm(renderLeagues)); app.append(footer()); return; }
+    if (isGuest()) app.append(identityNote());
     const mine = h(`<div>${skeletonRows(3)}</div>`);
     app.append(mine);
     app.append(h(`<h3 class="section">Start a league</h3>`));
@@ -311,7 +299,6 @@
     try {
       league = (await api(`leagues?code=eq.${code}&select=*`))[0];
       if (!league) { app.innerHTML = ""; app.append(h(`<div class="statblock"><h2>League ${esc(code)} not found</h2><p class="note">Check the code with your friend.</p></div>`)); return; }
-      if (!nick()) { app.innerHTML = ""; app.append(nickForm(() => renderLeague(code, tab))); return; }
       if (!store.data.leagues.includes(code)) { await joinLeague(code); toast(`You joined ${league.name}`, "good"); }
       members = await api(`league_members?code=eq.${code}&select=device,nick`);
     } catch (e) { app.innerHTML = ""; app.append(offline("Check your connection and try again.")); return; }
