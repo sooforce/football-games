@@ -46,6 +46,8 @@ async def fake_db(route):
     req = route.request
     u = req.url
     if "/auth/v1/otp" in u:
+        if "test-token" not in (req.post_data or ""):
+            return await route.fulfill(status=400, body=json.dumps({"msg": "captcha missing"}), headers={"content-type": "application/json"})
         return await route.fulfill(status=200, body="{}", headers={"content-type": "application/json"})
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
@@ -86,6 +88,9 @@ async def main():
         ctx = await browser.new_context(viewport={"width": 390, "height": 844})
         await ctx.route("**/*supabase.co/**", fake_db)
         await ctx.route("**/api.github.com/**", lambda r: r.fulfill(status=404, body=""))
+        # Fake bot check: calls back straight away with a test token.
+        await ctx.route("**/challenges.cloudflare.com/**", lambda r: r.fulfill(status=200, content_type="application/javascript",
+            body="window.turnstile={render:function(el,o){setTimeout(function(){o.callback('test-token')},10)}};"))
         pg = await ctx.new_page()
         errors = []
         pg.on("pageerror", lambda e: errors.append(f"{pg.url}: {e}"))
