@@ -21,7 +21,7 @@ jobs:
           repository: salimt/football-datasets
           path: src
           lfs: true
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
       - run: pip install pandas
