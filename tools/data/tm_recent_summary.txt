@@ -1,0 +1,17 @@
+                       games  goals
+season competition_id              
+2024   CL                189    584
+       EL                189    484
+       ES1               380    969
+       FR1               306    886
+       GB1               380   1082
+       IT1               380    936
+       L1                306    934
+2025   CL                188    611
+       EL                188    475
+       ES1               380   1001
+       FR1               305    837
+       GB1               380   1005
+       IT1               380    900
+       L1                306    970
+8999 rows written to /home/runner/work/football-games/football-games/tools/data/tm_recent_perf.csv
