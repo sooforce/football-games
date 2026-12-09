@@ -1,0 +1,26 @@
+# Downloads newer seasons from transfermarkt-datasets and saves them in tools/data (run by hand).
+name: Fetch newer seasons
+on:
+  workflow_dispatch:
+  push:
+    branches: [tm-fetch]
+    paths: [tools/fetch_tm_season.py, .github/workflows/fetch-tm.yml]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install pandas
+      - run: python tools/fetch_tm_season.py --from 2024 | tee tools/data/tm_recent_summary.txt
+      - name: Save the result on this branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add tools/data
+          git commit -m "Newer seasons from transfermarkt-datasets" || echo "No change"
+          git push
