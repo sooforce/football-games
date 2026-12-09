@@ -25,6 +25,14 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install pandas
+      - name: Get newer seasons from transfermarkt-datasets (downloaded with curl, as its README shows)
+        run: |
+          mkdir -p dl
+          for f in games appearances; do
+            curl -fsSL -o dl/$f.csv.gz "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/data/$f.csv.gz"
+          done
+          python tools/fetch_tm_season.py --from 2025 --dir dl
+          rm -rf dl
       - name: Build puzzles
         run: |
           TM=src/datalake/transfermarkt

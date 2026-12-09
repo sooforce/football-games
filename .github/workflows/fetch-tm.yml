@@ -2,9 +2,6 @@
 name: Fetch newer seasons
 on:
   workflow_dispatch:
-  push:
-    branches: [tm-fetch]
-    paths: [tools/fetch_tm_season.py, .github/workflows/fetch-tm.yml]
 permissions:
   contents: write
 jobs:
@@ -23,7 +20,7 @@ jobs:
             curl -fsSL -o dl/$f.csv.gz "https://pub-e682421888d945d684bcae8890b0ec20.r2.dev/data/$f.csv.gz"
           done
           ls -la dl
-      - run: mkdir -p tools/data && python tools/fetch_tm_season.py --from 2024 --dir dl | tee tools/data/tm_recent_summary.txt
+      - run: mkdir -p tools/data && python tools/fetch_tm_season.py --from 2025 --dir dl | tee tools/data/tm_recent_summary.txt
       - name: Save the result on this branch
         run: |
           git config user.name "github-actions"

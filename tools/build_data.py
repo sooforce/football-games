@@ -90,6 +90,9 @@ def main():
     ap.add_argument("--sb", required=True)
     ap.add_argument("--transfers", required=True)
     ap.add_argument("--last", type=int, default=0, help="start year of the last complete season (default: detect)")
+    ap.add_argument("--extra-perf", default=os.path.join(os.path.dirname(__file__), "data", "tm_recent_perf.csv"),
+                    help="newer seasons from transfermarkt-datasets (tools/fetch_tm_season.py); used from --extra-from on")
+    ap.add_argument("--extra-from", type=int, default=2025, help="first season taken from --extra-perf instead of --perf")
     a = ap.parse_args()
     os.makedirs(OUT, exist_ok=True)
 
@@ -104,6 +107,14 @@ def main():
     )
     perf = perf[perf.competition_id.isin(ALL_COMPS)].copy()
     perf["year"] = perf.season_name.map(season_start)
+    # Newer seasons come from transfermarkt-datasets (the main dataset stops part-way through 2025/26).
+    if a.extra_perf and os.path.exists(a.extra_perf):
+        extra = pd.read_csv(a.extra_perf)
+        extra = extra[extra.competition_id.isin(ALL_COMPS)].copy()
+        extra["year"] = extra.season_name.map(season_start)
+        extra = extra[extra.year >= a.extra_from]
+        perf = pd.concat([perf[perf.year < a.extra_from], extra], ignore_index=True)
+        print("Newer seasons added:", sorted(extra.year.unique().tolist()), len(extra), "rows")
     # The last complete season: the newest Premier League season with at least 85% of the previous season's goals.
     if a.last:
         LAST_SEASON = a.last
@@ -525,7 +536,7 @@ def main():
     dump("hotcold.json", {"secrets": secrets})
     gorder = [i for i, g in enumerate(grids) if g["d"] <= 2]
     rnd.shuffle(gorder)
-    dump("grids.json", {"grids": grids, "order": gorder})
+    # grids.json is built by tools/build_grids.py (top clubs only, keeps today's grid).
     extra = {}
     for p_ in players:
         e = {k: p_.pop(k) for k in ("car", "tr") if k in p_}

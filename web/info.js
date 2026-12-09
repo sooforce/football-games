@@ -1,9 +1,13 @@
 /* Football Legacy: About, Privacy, Terms, and the "What's new" sheet. */
 "use strict";
 
-const APP_VERSION = "2.4";
+const APP_VERSION = "2.5";
 const POLICY_DATE = "6 December 2026";
 const CHANGELOG = [
+  ["2.5", "December 2026", [
+    "The full 2025/26 season is in: new Top 10 lists, and every \"since\" list and career total now runs to 2025/26.",
+    "224 more players, including the season's breakthrough names.",
+  ]],
   ["2.4", "December 2026", [
     "Three new daily games: Club Legends, Who's Missing and Timeline.",
     "Coins every day you visit, and more for longer runs.",
@@ -57,7 +61,7 @@ function renderAbout() {
     <p>It's built in Cyprus by sooforce, a football fan, as an independent project. It isn't affiliated with any club, league, federation or player.</p>
     <h2>Where the data comes from</h2>
     <ul>
-      <li>Player careers, season stats, market values and transfers: Transfermarkt figures from the open <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> project, seasons up to ${lastSeason()}.</li>
+      <li>Player careers, season stats, market values and transfers: Transfermarkt figures from the open <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> project, seasons up to ${lastSeason()}. The newest season comes from the open <a href="https://github.com/dcaribou/transfermarkt-datasets" target="_blank" rel="noopener">transfermarkt-datasets</a> project.</li>
       <li>Match line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a>, plus older finals checked against published match reports.</li>
       <li>Kit colours, founding years and grounds: compiled by hand.</li>
     </ul>
