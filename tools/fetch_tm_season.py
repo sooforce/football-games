@@ -18,11 +18,13 @@ OUT = os.path.join(os.path.dirname(__file__), "data", "tm_recent_perf.csv")
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--from", dest="first", type=int, default=2025, help="first season (start year) to take")
+    ap.add_argument("--dir", default=BASE, help="folder or address holding games.csv.gz and appearances.csv.gz")
     a = ap.parse_args()
-    games = pd.read_csv(f"{BASE}/games.csv.gz", usecols=["game_id", "competition_id", "season", "home_club_id", "away_club_id",
+    src = a.dir
+    games = pd.read_csv(f"{src}/games.csv.gz", usecols=["game_id", "competition_id", "season", "home_club_id", "away_club_id",
                                                          "home_club_goals", "away_club_goals", "home_club_name", "away_club_name"])
     games = games[games.competition_id.isin(COMPS) & (games.season >= a.first)]
-    apps = pd.read_csv(f"{BASE}/appearances.csv.gz", usecols=["game_id", "player_id", "player_club_id", "goals", "minutes_played"])
+    apps = pd.read_csv(f"{src}/appearances.csv.gz", usecols=["game_id", "player_id", "player_club_id", "goals", "minutes_played"])
     df = apps.merge(games, on="game_id")
     home = df.player_club_id == df.home_club_id
     df["conceded"] = df.away_club_goals.where(home, df.home_club_goals)
