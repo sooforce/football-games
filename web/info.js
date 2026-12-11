@@ -2,7 +2,7 @@
 "use strict";
 
 const APP_VERSION = "2.5";
-const POLICY_DATE = "6 December 2026";
+const POLICY_DATE = "11 December 2026";
 const CHANGELOG = [
   ["2.5", "December 2026", [
     "The full 2025/26 season is in: new Top 10 lists, and every \"since\" list and career total now runs to 2025/26.",
@@ -99,12 +99,7 @@ function renderPrivacy() {
     <h2>Friend alerts on Android</h2>
     <p>If you turn on "Tell me when a friend beats me", the app checks the public leaderboards about once an hour for your leagues and head-to-head rooms. It sends only your player code and those league and room codes.</p>
     <h2>Who handles it</h2>
-    <ul>
-      <li><b>Supabase</b> hosts the database and sign-in, on servers in Europe.</li>
-      <li><b>GitHub Pages</b> hosts the website and the app downloads. GitHub also keeps an encrypted monthly backup of the database for 90 days.</li>
-      <li><b>Cloudflare Turnstile</b> may run a quick automatic bot check when you ask for a sign-in code, to stop abuse.</li>
-    </ul>
-    <p>Like any web host, these services may keep short-lived technical logs (such as IP addresses) under their own privacy policies. We don't share your data with anyone else.</p>
+    <p>We use a small number of trusted service providers to host the website and app downloads, run the database and sign-in, keep backups and protect sign-in from automated abuse. They only process data to provide these services to us, under their own privacy and security terms. We don't sell your data or share it with anyone else.</p>
     <h2>How long we keep it</h2>
     <p>Results and usage counts are kept while the game runs, because leaderboards and the hall of fame show history. Error reports and messages are kept until they've been dealt with. Synced progress is kept until you delete it or ask us to.</p>
     <h2>Your rights</h2>
