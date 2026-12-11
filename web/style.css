@@ -660,3 +660,4 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .admin-row.ans input { font: inherit; font-size: 15px; padding: 9px 10px; border: 0; border-radius: 10px; background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1px var(--line); min-width: 0; }
 .captcha { margin-top: 10px; }
 .admin-pick input { width: 100%; min-width: 0; }
+.ask-actions { justify-content: flex-end; margin-top: 18px; }

@@ -171,6 +171,24 @@ async def main():
             check(await pg.locator("#app h1, #app .question").count() > 0, f"{g}: screen renders")
             await shot(g)
 
+        print("Give up")
+        for g in ["top10", "legends", "lineup", "missing", "timeline", "hotcold", "career", "grid", "whoami", "transfer"]:
+            await pg.goto(BASE + "#/")
+            await pg.goto(BASE + f"#/{g}/practice")
+            await pg.wait_for_selector(".question", timeout=10000)
+            await pg.wait_for_timeout(300)
+            if g == "hotcold":
+                for n in ["Modric", "Kroos", "Kane"]:
+                    await guess(n)
+            btn = pg.locator("#app button:has-text('Give up')").first
+            if not await btn.count():
+                check(False, f"{g}: has a Give up button")
+                continue
+            await btn.click()
+            await pg.wait_for_selector("#modal [data-yes]", timeout=3000)
+            await pg.click("#modal [data-yes]")
+            await pg.wait_for_timeout(400)
+            check(await pg.locator("#app .final").count() == 1, f"{g}: Give up ends the game")
         print("Pages")
         for r in ["profile", "badges", "leaderboard", "leagues", "leagues/ABCDE", "halloffame", "h2h", "about", "privacy", "terms"]:
             await pg.goto(BASE + "#/" + r)

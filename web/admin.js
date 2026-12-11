@@ -130,7 +130,7 @@ const ADMIN_TABS = {
               await rpc("admin_rename_league", { p_code: l.code, p_name: name });
               l.name = name; toast("League renamed", "good"); draw();
             } else if (b.dataset.a === "delete") {
-              if (!confirm(`Delete "${l.name}" (${l.code}) and remove all ${n} members? This can't be undone.`)) return;
+              if (!(await ask(`Delete "${l.name}" (${l.code}) and remove all ${n} members? This can't be undone.`, "Delete"))) return;
               await rpc("admin_delete_league", { p_code: l.code });
               leagues.splice(leagues.indexOf(l), 1); toast("League deleted", "good"); draw();
             } else {
@@ -140,7 +140,7 @@ const ADMIN_TABS = {
               for (const m of mem) {
                 const row = h(`<div class="admin-row"><span>${esc(m.nick)}${nickAllowed(m.nick) ? "" : ' <span class="pill bad">bad name</span>'}</span><button class="btn quiet small"><span>Remove</span></button></div>`);
                 $("button", row).onclick = async () => {
-                  if (!confirm(`Remove ${m.nick} from ${l.name}?`)) return;
+                  if (!(await ask(`Remove ${m.nick} from ${l.name}?`, "Remove"))) return;
                   try { await rpc("admin_remove_member", { p_id: m.id }); row.remove(); toast("Member removed", "good"); }
                   catch (e) { toast("Couldn't remove them. Try again.", "bad"); }
                 };
@@ -182,7 +182,7 @@ const ADMIN_TABS = {
       const el = h(`<section class="statblock admin-item"><p class="admin-msg">${esc(r.message)}<small>${esc(r.nick || "Anonymous")}, ${esc(puzzleName(r.page))}${r.day ? `, matchday ${r.day}` : ""}, ${esc(r.platform || "")}, ${when(r.created_at)}</small></p>
         <button class="btn quiet small"><span>Delete</span></button></section>`);
       $("button", el).onclick = async () => {
-        if (!confirm("Delete this message?")) return;
+        if (!(await ask("Delete this message?", "Delete"))) return;
         await ACCOUNT.api(`feedback?id=eq.${encodeURIComponent(r.id)}`, { method: "DELETE" });
         el.remove();
       };
@@ -207,7 +207,7 @@ const ADMIN_TABS = {
         const target = g.find(isAccount) || g[0];
         const row = h(`<div class="admin-row"><span>${esc(byDev.get(target))} <span class="pill">${g.length} rows</span>${g.some(isAccount) ? ' <span class="pill">has account</span>' : ""}</span><button class="btn quiet small"><span>Merge into one</span></button></div>`);
         $("button", row).onclick = async () => {
-          if (!confirm(`Merge ${g.length} rows of "${byDev.get(target)}" into one? This can't be undone.`)) return;
+          if (!(await ask(`Merge ${g.length} rows of "${byDev.get(target)}" into one? This can't be undone.`, "Merge"))) return;
           try {
             // The database merges every row with this nickname into the account that owns it.
             const n = (await ACCOUNT.api("rpc/admin_merge_nick", { method: "POST", body: JSON.stringify({ p_nick: byDev.get(target) }) })) || 0;
@@ -232,7 +232,7 @@ const ADMIN_TABS = {
         $("button", el).onclick = async () => {
           if (hidden) { await ACCOUNT.api(`banned?device=eq.${encodeURIComponent(dev)}`, { method: "DELETE" }); bannedSet.delete(dev); }
           else {
-            if (!confirm(`Hide "${n}" from all leaderboards and block new scores from this player?`)) return;
+            if (!(await ask(`Hide "${n}" from all leaderboards and block new scores from this player?`, "Hide"))) return;
             await ACCOUNT.api("banned", { method: "POST", headers: { Prefer: "return=minimal" }, body: JSON.stringify({ device: dev, nick: n }) });
             bannedSet.add(dev);
           }
@@ -257,7 +257,7 @@ const ADMIN_TABS = {
     }
     box.innerHTML = groups.size ? "" : `<p class="note">No errors reported. Nice.</p>`;
     const clear = h(`<button class="btn quiet small"><span>Clear all errors</span></button>`);
-    clear.onclick = async () => { if (!confirm("Delete all error reports?")) return; await ACCOUNT.api("errors?id=gt.0", { method: "DELETE" }); ADMIN_TABS.errors(box); };
+    clear.onclick = async () => { if (!(await ask("Delete all error reports?", "Delete all"))) return; await ACCOUNT.api("errors?id=gt.0", { method: "DELETE" }); ADMIN_TABS.errors(box); };
     if (groups.size) box.append(clear);
     for (const [msg, a] of [...groups.entries()].sort((x, y) => y[1].n - x[1].n)) {
       box.append(h(`<section class="statblock admin-item"><h2>${esc(msg)} <span class="pill">${a.n}x</span></h2>
@@ -303,7 +303,7 @@ ADMIN_TABS.puzzles = async function (box) {
       const el = h(`<section class="statblock admin-item ${hidden ? "flagged" : ""}"><h2>${esc(GAMES[game].title)}, matchday ${day} ${hidden ? '<span class="pill bad">hidden</span>' : ""}</h2>
         <p class="admin-msg">${esc(describePuzzle(game, ref))}</p><div class="actions left"><button class="btn quiet small" data-a="hide"><span>${hidden ? "Show again" : "Hide from tomorrow"}</span></button></div><div class="edit"></div></section>`);
       $("[data-a=hide]", el).onclick = async () => {
-        if (!hidden && !confirm("Hide this puzzle from tomorrow? Players will get the next one instead.")) return;
+        if (!hidden && !(await ask("Hide this puzzle from tomorrow? Players will get the next one instead.", "Hide"))) return;
         try {
           await save({ game, ref: key, hidden_from: hidden ? null : SEEDED.includes(game) ? Math.max(day, today + 1) : today + 1, patch: cur.patch || null });
           await loadOverrides();

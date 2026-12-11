@@ -93,6 +93,15 @@ GAMES.missing = {
         form.onsubmit = (e) => { e.preventDefault(); guess($("input", form).value); };
         app.append(form);
         if (state.tries.length) app.append(h(`<div class="wrong">${state.tries.map((t) => `<span>${esc(t)}</span>`).join("")}</div>`));
+        const gu = h(`<div class="actions" style="margin-top:0"></div>`);
+        gu.append(button("Give up", I.flag, "quiet", () => ask("Give up and see who's missing?", "Give up").then((ok) => {
+          if (!ok || state.done) return;
+          state.won = false;
+          end();
+          save();
+          draw();
+        })));
+        app.append(gu);
         setTimeout(() => { const i = $("input", form); if (i && matchMedia("(pointer:fine)").matches) i.focus(); }, 50);
       }
       const pitch = h(`<div class="pitch">${PITCH_LINES}</div>`);
@@ -243,6 +252,16 @@ GAMES.timeline = {
         }
         const act = h(`<div class="actions"></div>`);
         act.append(button("Check order", I.check || "", "primary", check));
+        act.append(button("Give up", I.flag, "quiet", () => ask("Give up and see the right order?", "Give up").then((ok) => {
+          if (!ok || state.done) return;
+          state.done = true;
+          state.won = false;
+          state.order = right.slice();
+          save();
+          if (mode === "daily") finishDaily("timeline", day, false, pts());
+          else finishPractice("timeline", pts());
+          draw();
+        })));
         app.append(act);
         app.append(h(`<p class="note">Tap a placed moment to take it back out.</p>`));
       }

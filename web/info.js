@@ -7,6 +7,7 @@ const CHANGELOG = [
   ["2.5", "December 2026", [
     "The full 2025/26 season is in: new Top 10 lists, and every \"since\" list and career total now runs to 2025/26.",
     "224 more players, including the season's breakthrough names.",
+    "Give up now works in every game, including in the Android app.",
   ]],
   ["2.4", "December 2026", [
     "Three new daily games: Club Legends, Who's Missing and Timeline.",

@@ -77,7 +77,7 @@ GAMES.transfer = {
         app.append(searchBox({ placeholder: "Who is it?", onPick: guess }));
         const act = h(`<div class="actions" style="margin-top:0"></div>`);
         if (state.shown < tr.length) act.append(button("Show next move", I.bulb, "", () => { state.shown++; save(); draw(); }));
-        act.append(button("Give up", I.flag, "quiet", () => { if (confirm("Reveal the player?")) { end(false); draw(); } }));
+        act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
         app.append(act);
       }
       const wrong = state.guesses.filter((id) => id !== secretId);

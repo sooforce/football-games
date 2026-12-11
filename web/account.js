@@ -288,9 +288,9 @@ const ACCOUNT = (function () {
         const a = b.dataset.a;
         if (a === "back") return draw("email");
         if (a === "sync") { b.disabled = true; const ok = await pull(); toast(ok ? "Synced" : "Couldn't sync. Check your connection.", ok ? "good" : "bad"); return draw(); }
-        if (a === "out") { if (!confirm("Sign out? Your progress stays on this device.")) return; signOut(); toast("Signed out"); return draw("email"); }
+        if (a === "out") { if (!(await ask("Sign out? Your progress stays on this device.", "Sign out"))) return; signOut(); toast("Signed out"); return draw("email"); }
         if (a === "del") {
-          if (!confirm("Delete your account and the progress saved online? Progress on this device stays. This can't be undone.")) return;
+          if (!(await ask("Delete your account and the progress saved online? Progress on this device stays. This can't be undone.", "Delete"))) return;
           try { await deleteAccount(); toast("Account deleted", "good"); draw("email"); }
           catch (e) { toast("Couldn't delete it. Check your connection and try again.", "bad"); }
         }

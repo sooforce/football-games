@@ -78,7 +78,7 @@ function listGame(ID, cfg) {
       app.append(h(`<div class="statusbar"><div class="count">${state.found.length}<span>/10 found</span></div><div class="bookings">${bookText}<span class="cards">${cards}</span></div></div>`));
       if (state.done) {
         const n = state.found.length;
-        app.append(n === 10 ? finalBanner(true, n, 10, "Perfect ten", "You named the whole list.") : finalBanner(false, n, 10, "Sent off", `You found ${n}. Tap any name to see the player.`));
+        app.append(n === 10 ? finalBanner(true, n, 10, "Perfect ten", "You named the whole list.") : finalBanner(false, n, 10, state.lives <= 0 ? "Sent off" : "Gave up", `You found ${n}. Tap any name to see the player.`));
         app.append(resultActions(mode === "weekly" ? "weekly" : ID, mode, card(), idx));
       } else {
         app.append(searchBox({ placeholder: "Type a player's name", onPick: guess }));
@@ -93,6 +93,14 @@ function listGame(ID, cfg) {
           if (state.done) end();
           draw();
         }));
+        hint.append(button("Give up", I.flag, "quiet", () => ask("Give up and see the full list?", "Give up").then((ok) => {
+          if (!ok || state.done) return;
+          state.done = true;
+          state.won = false;
+          save();
+          end();
+          draw();
+        })));
         app.append(hint);
       }
       const ol = h(`<ol class="table"></ol>`);
@@ -110,7 +118,6 @@ function listGame(ID, cfg) {
       if (mode === "practice") {
         const act = h(`<div class="actions"></div>`);
         act.append(button("Next list", I.shuffle, "", () => nextPractice(ID)));
-        if (!state.done) act.append(button("Show answers", I.flag, "quiet", () => { state.done = true; state.won = false; draw(); }));
         app.append(act);
       }
       app.append(footer());
@@ -222,11 +229,16 @@ GAMES.lineup = {
       });
       app.append(pitch);
       if (LU.src === "hand") app.append(h(`<p class="note">Players are placed by role (goalkeeper, defenders, midfielders, forwards), not exact positions.</p>`));
-      if (mode === "practice") {
-        const act = h(`<div class="actions"></div>`);
-        act.append(button("Next line-up", I.shuffle, "", () => nextPractice("lineup")));
-        app.append(act);
-      }
+      const act = h(`<div class="actions"></div>`);
+      if (!state.done) act.append(button("Give up", I.flag, "quiet", () => ask("Give up and reveal the whole line-up?", "Give up").then((ok) => {
+        if (!ok || state.done) return;
+        state.status = state.status.map((x) => (x === "open" ? "failed" : x));
+        save();
+        checkDone();
+        draw();
+      })));
+      if (mode === "practice") act.append(button("Next line-up", I.shuffle, "", () => nextPractice("lineup")));
+      if (act.children.length) app.append(act);
       app.append(footer());
     }
     function openPlayer(i) {
@@ -438,7 +450,7 @@ GAMES.hotcold = {
       if (!state.done) {
         if (state.hints < 3) act.append(button(`Get a clue (${3 - state.hints} free)`, I.bulb, "", () => { state.hints++; save(); draw(); }));
         else if (state.hints < cl.length) act.append(coinButton("Extra clue", 15, () => { state.hints++; save(); draw(); }));
-        if (state.guesses.length >= 3) act.append(button("Give up", I.flag, "quiet", () => { if (confirm("Reveal the secret player?")) { end(false); draw(); } }));
+        if (state.guesses.length >= 3) act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the secret player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
       }
       if (mode === "practice") act.append(button("Next player", I.shuffle, "", () => nextPractice("hotcold")));
       app.append(act);
@@ -532,7 +544,7 @@ GAMES.career = {
         app.append(searchBox({ placeholder: "Who is it?", onPick: guess }));
         const act = h(`<div class="actions" style="margin-top:0"></div>`);
         if (state.shown < car.length) act.append(button("Show next club", I.bulb, "", () => { state.shown++; save(); draw(); }));
-        act.append(button("Give up", I.flag, "quiet", () => { if (confirm("Reveal the player?")) { end(false); draw(); } }));
+        act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
         app.append(act);
       }
       if (state.guesses.filter((id) => id !== secretId).length) app.append(h(`<div class="wrong">${state.guesses.filter((id) => id !== secretId).map((id) => `<span data-prof="${id}">${esc(S.byId.get(id).n)}</span>`).join("")}</div>`));
@@ -638,7 +650,7 @@ GAMES.grid = {
       app.append(grid);
       if (state.wrong.length) app.append(h(`<div class="wrong">${state.wrong.map((id) => `<span data-prof="${id}">${esc(S.byId.get(id).n)}</span>`).join("")}</div>`));
       const act = h(`<div class="actions"></div>`);
-      if (!state.done && filled() > 0) act.append(button("Finish", I.flag, "quiet", () => { if (confirm("End this grid now?")) { end(); draw(); } }));
+      if (!state.done) act.append(button(filled() > 0 ? "Finish" : "Give up", I.flag, "quiet", () => { ask(filled() > 0 ? "End this grid now?" : "Give up this grid?", filled() > 0 ? "End grid" : "Give up").then((ok) => { if (ok && !state.done) { end(); draw(); } }); }));
       if (mode === "practice") act.append(button("Next grid", I.shuffle, "", () => nextPractice("grid")));
       app.append(act);
       app.append(footer());
@@ -728,7 +740,7 @@ GAMES.whoami = {
         app.append(searchBox({ placeholder: "Who am I?", onPick: guess }));
         const act = h(`<div class="actions" style="margin-top:0"></div>`);
         if (state.shown < clues.length) act.append(button("Next clue", I.bulb, "", () => { state.shown++; save(); draw(); }));
-        act.append(button("Give up", I.flag, "quiet", () => { if (confirm("Reveal the player?")) { end(false); draw(); } }));
+        act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
         app.append(act);
       }
       const wrong = state.guesses.filter((g) => g.id !== secretId);

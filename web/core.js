@@ -486,6 +486,18 @@ function sheet(html, onClose) {
   modal.onclick = (e) => { if (e.target === modal || e.target.closest(".close")) close(); };
   return { el: $(".sheet", modal), close };
 }
+/** An in-game yes/no question (the browser's own confirm box doesn't appear inside the Android app). */
+function ask(question, yes = "Yes", no = "Cancel") {
+  return new Promise((resolve) => {
+    let answered = false;
+    const { el, close } = sheet(`<div class="head"><div><h2>${esc(question)}</h2></div><button class="close" aria-label="Close">${I.close}</button></div>
+      <div class="actions ask-actions"><button class="btn quiet" data-no><span>${esc(no)}</span></button><button class="btn primary" data-yes><span>${esc(yes)}</span></button></div>`,
+    () => { if (!answered) { answered = true; resolve(false); } });
+    $("[data-yes]", el).onclick = () => { answered = true; close(); resolve(true); };
+    $("[data-no]", el).onclick = () => close();
+    setTimeout(() => $("[data-yes]", el).focus(), 30);
+  });
+}
 document.addEventListener("click", (e) => {
   const b = e.target.closest("[data-prof]");
   if (b) { e.preventDefault(); openProfile(+b.dataset.prof); }
@@ -955,8 +967,8 @@ function settingsBlock() {
     cb.addEventListener("change", apply);
     tm.addEventListener("change", () => { if (cb.checked) apply(); });
   }
-  $("[data-reset]", el).onclick = () => {
-    if (!confirm("Delete all your stats, streaks, coins and badges on this device?")) return;
+  $("[data-reset]", el).onclick = async () => {
+    if (!(await ask("Delete all your stats, streaks, coins and badges on this device?", "Delete"))) return;
     const { nick: n, device, leagues } = store.data;
     store.data = { nick: n, device, leagues };
     store.save();
