@@ -6,7 +6,7 @@ window.FB_CONFIG = {
   supabaseKey: "sb_publishable_7HD5bx7ZJ749F9f5pNPtZw_1kgHwr5a",
   contactEmail: "footballlegacy.app@gmail.com",
   // "Support Football Legacy" button: voluntary donations through PayPal.
-  supportUrl: "https://www.paypal.com/donate/?business=ekyriakides9%40gmail.com&currency_code=EUR&item_name=Support%20Football%20Legacy&no_recurring=0",
+  supportUrl: "https://paypal.me/footballlegacy",
   // Cloudflare Turnstile site key (public). Empty = bot check off. Turn it on in Supabase only after adding the key here.
   turnstileSiteKey: "0x4AAAAAAGl24011cNmI63qN",
 };

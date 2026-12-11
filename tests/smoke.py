@@ -177,7 +177,7 @@ async def main():
         await pg.evaluate("window._opened = null; window.open = (u) => { window._opened = u; }")
         await pg.click(".support-slot .btn")
         await pg.click("#modal [data-go]")
-        check("paypal.com/donate" in (await pg.evaluate("window._opened") or ""), "support button opens PayPal")
+        check("paypal.me/footballlegacy" in (await pg.evaluate("window._opened") or ""), "support button opens PayPal")
         check(await pg.locator(".foot-support .btn").count() == 1, "footer has the support button")
         print("Give up")
         for g in ["top10", "legends", "lineup", "missing", "timeline", "hotcold", "career", "grid", "whoami", "transfer"]:
