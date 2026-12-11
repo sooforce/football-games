@@ -673,6 +673,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .authform { margin-top: 12px; }
 
 /* ---------- support ---------- */
-.btn.support svg { color: #ff6b81; }
+.btn.support svg { color: var(--green-hi); }
+.btn.primary.support svg, #modal .btn.primary svg { color: currentColor; }
 .foot-support { margin: 0 0 12px; }
 .foot-support .btn { padding: 8px 14px; font-size: 14px; }
