@@ -6,6 +6,7 @@ const POLICY_DATE = "11 December 2026";
 const CHANGELOG = [
   ["2.6", "December 2026", [
     "New: Spectrum, a challenge between friends. Name five footballers for five secret arrows, send the link, and see who reads you best.",
+    "Notifications: when a friend answers your Spectrum, challenges you or sets you a rematch, you'll hear about it (in the app, by email if you have an account, or on your next visit).",
   ]],
   ["2.5", "December 2026", [
     "The full 2025/26 season is in: new Top 10 lists, and every \"since\" list and career total now runs to 2025/26.",
@@ -106,8 +107,8 @@ function renderPrivacy() {
     <p>We don't store your IP address, location, contacts or device identifiers in our database.</p>
     <h2>Why we use it</h2>
     <p>To run the leaderboards, leagues, head-to-heads and sign-in; to fix bugs and wrong puzzle answers; to understand which games people enjoy; and to keep the game fair (for example, hiding offensive nicknames). The legal basis is our legitimate interest in running the game you chose to play, and your consent when you sign in or send a message.</p>
-    <h2>Friend alerts on Android</h2>
-    <p>If you turn on "Tell me when a friend beats me", the app checks the public leaderboards about once an hour for your leagues and head-to-head rooms. It sends only your player code and those league and room codes.</p>
+    <h2>Friend notifications</h2>
+    <p>When a friend challenges you, answers your challenge or beats you, we keep a short message for you in a private inbox for 14 days. The Android app checks it in the background (you can turn this off in Settings). If you have an account and don't use the app, we also email you; you can turn those emails off in Profile.</p>
     <h2>Who handles it</h2>
     <p>We use a small number of trusted service providers to host the website and app downloads, run the database and sign-in, keep backups and protect sign-in from automated abuse. They only process data to provide these services to us, under their own privacy and security terms. We don't sell your data or share it with anyone else.</p>
     <h2>If you donate</h2>

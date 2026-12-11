@@ -51,19 +51,52 @@ object Rivals {
         val on = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getBoolean("on", false)
         val wm = WorkManager.getInstance(ctx)
         if (!on) { wm.cancelUniqueWork(WORK); return }
-        val req = PeriodicWorkRequestBuilder<RivalsWorker>(1, TimeUnit.HOURS)
+        val req = PeriodicWorkRequestBuilder<RivalsWorker>(15, TimeUnit.MINUTES)
             .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
             .build()
-        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, req)
+        wm.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, req)
     }
 
     private fun iso(ms: Long): String =
         SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).apply { timeZone = TimeZone.getTimeZone("UTC") }.format(Date(ms))
 
+    private fun post(cfg: JSONObject, fn: String, body: JSONObject): String? {
+        val conn = (URL(cfg.getString("url") + "/rest/v1/rpc/" + fn).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 15000
+            readTimeout = 15000
+            doOutput = true
+            setRequestProperty("apikey", cfg.getString("apikey"))
+            setRequestProperty("Content-Type", "application/json")
+        }
+        conn.outputStream.use { it.write(body.toString().toByteArray()) }
+        val ok = conn.responseCode in 200..299
+        val text = if (ok) conn.inputStream.bufferedReader().use { it.readText() } else null
+        conn.disconnect()
+        return text
+    }
+
+    /** Friends' challenges and answers (Spectrum): the player's private inbox. */
+    private fun checkInbox(ctx: Context, cfg: JSONObject) {
+        val token = cfg.optString("inbox")
+        if (token.isEmpty()) return
+        val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val since = prefs.getLong("inboxSince", System.currentTimeMillis() - 24 * 3600 * 1000L)
+        val now = System.currentTimeMillis()
+        val text = post(cfg, "inbox_fetch", JSONObject().put("p_token", token).put("p_since", iso(since)).put("p_app", true)) ?: return
+        prefs.edit().putLong("inboxSince", now).apply()
+        val rows = JSONArray(text)
+        for (i in 0 until rows.length()) {
+            val n = rows.getJSONObject(i)
+            notify(ctx, ("inbox" + n.optLong("id")).hashCode(), n.optString("title"), n.optString("body"), n.optString("link", "#/"))
+        }
+    }
+
     fun check(ctx: Context) {
         val prefs = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean("on", false)) return
         val cfg = JSONObject(prefs.getString("cfg", null) ?: return)
+        runCatching { checkInbox(ctx, cfg) }
         val since = prefs.getLong("since", System.currentTimeMillis())
         val now = System.currentTimeMillis()
         val body = JSONObject()
@@ -116,6 +149,7 @@ object Rivals {
             .setSmallIcon(R.drawable.ic_stat_ball)
             .setContentTitle(title)
             .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(open)
             .setAutoCancel(true)
             .build()

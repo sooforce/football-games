@@ -280,6 +280,27 @@ function spectrumTable(results) {
   return h(`<section class="statblock"><h2>Everyone who played</h2><ol class="lboard">${results.map((r, i) => `<li class="${r.device === playerKey() ? "me" : ""}"><span class="pos">${i + 1}</span><span class="who">${esc(r.nick)}</span><b>${r.total}</b></li>`).join("")}</ol></section>`);
 }
 
+/** Send the challenge straight to a friend's nickname: they get a notification (app, email or next visit). */
+function spectrumSendBox(code, results) {
+  const known = [...new Set([...(store.data.specFriends || []), ...((results || []).map((r) => r.nick))])].filter((n) => !/^guest/i.test(n)).slice(0, 8);
+  const el = h(`<section class="statblock"><h2>Send it to a friend</h2><p class="note">Type a friend's nickname. They'll get a notification in the app, an email if they have an account, or a message next time they open the game. Nicknames only work for players who have signed in.</p>
+    <form class="authform sendform"><label class="field"><span>Friend's nickname</span><input type="text" maxlength="16" required placeholder="Nickname" list="spec-friends"></label>
+    <datalist id="spec-friends">${known.map((n) => `<option value="${esc(n)}">`).join("")}</datalist><button class="btn primary" type="submit"><span>Send</span></button></form></section>`);
+  $("form", el).onsubmit = async (e) => {
+    e.preventDefault();
+    const input = $("input", el), nick = input.value.trim();
+    if (!nick) return;
+    try {
+      const ok = await specRpc("spectrum_send", { p_code: code, p_device: store.data.device, p_nick: nick });
+      if (!ok) return toast(`No signed-in player called "${nick}". Share the link instead.`, "bad", 3500);
+      store.data.specFriends = [nick, ...(store.data.specFriends || []).filter((x) => x.toLowerCase() !== nick.toLowerCase())].slice(0, 12);
+      store.save();
+      input.value = "";
+      toast(`Sent to ${nick}`, "good");
+    } catch (err) { toast("Couldn't send it. Check your connection and try again.", "bad"); }
+  };
+  return el;
+}
 /** Setter's view: the link to share, and friends' scores as they come in (updates by itself). */
 function spectrumResults(code, mine) {
   const url = `${SITE_URL}#/spectrum/${code}`;
@@ -304,6 +325,7 @@ function spectrumResults(code, mine) {
     act.append(button("Copy link", I.copy || I.share, "", () => { navigator.clipboard && navigator.clipboard.writeText(url).then(() => toast("Link copied", "good")); }));
     app.append(act);
     if (rematch && rematch.code) app.append(h(`<a class="banner identity" href="#/spectrum/${esc(rematch.code)}">${I.dial}<span><b>${esc(rematch.nick)}</b> set you a rematch. Tap to play it.</span></a>`));
+    app.append(spectrumSendBox(code, results));
     if (results && results.length) {
       app.append(spectrumTable(results));
       if (mine && mine.rounds) {

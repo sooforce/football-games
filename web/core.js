@@ -967,7 +967,7 @@ function renderProfile() {
 function settingsBlock() {
   const el = h(`<section class="statblock settings"><h2>Settings</h2>
     <div class="themepick" role="radiogroup" aria-label="Theme"><span>Theme</span><div class="seg">${[["dark", "Dark"], ["light", "Light"], ["system", "Auto"]].map(([k, l]) => `<button data-theme="${k}" role="radio" aria-checked="${(store.data.theme || "dark") === k}" class="${(store.data.theme || "dark") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
-    <div class="rivals" hidden><label class="toggle"><input type="checkbox"><span>Tell me when a friend beats me</span></label></div>
+    <div class="rivals" hidden><label class="toggle"><input type="checkbox"><span>Friend notifications (challenges, answers, and when a friend beats you)</span></label></div>
     <div class="reminder" hidden><label class="toggle"><input type="checkbox"><span>Daily reminder</span></label><input type="time" value="${esc(store.data.remindAt || "09:00")}"></div>
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);
   el.querySelectorAll("[data-theme]").forEach((b) => (b.onclick = () => {
@@ -981,7 +981,7 @@ function settingsBlock() {
     rb.hidden = false;
     const cb = $("input", rb);
     cb.checked = store.data.rivals !== false;
-    cb.onchange = () => { store.data.rivals = cb.checked; store.save(); if (window.ONLINE) window.ONLINE.syncRivals(); toast(cb.checked ? "We'll tell you when a friend in your leagues or head-to-heads beats you" : "Friend alerts are off"); };
+    cb.onchange = () => { store.data.rivals = cb.checked; store.save(); if (window.ONLINE) window.ONLINE.syncRivals(); toast(cb.checked ? "Friend notifications are on" : "Friend notifications are off"); };
   }
   if (window.AndroidBridge && window.AndroidBridge.setReminder) {
     const box = $(".reminder", el);
@@ -1065,6 +1065,7 @@ function routeNow() {
   else renderHome();
   const robots = $('meta[name="robots"]');
   if (robots) robots.content = page === "admin" ? "noindex, nofollow" : "index, follow";
+  if (page === "") INBOX.draw();
   const h1 = $("h1", app);
   document.title = page && h1 ? `${h1.textContent} | ${APP_NAME}` : `${APP_NAME}: Know the game. Own the Legacy.`;
 }
@@ -1132,6 +1133,8 @@ document.addEventListener("DOMContentLoaded", async () => {
     if (window.ONLINE) window.ONLINE.trackVisit();
     showWhatsNew();
     loginBonus();
+    INBOX.check();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) INBOX.check(); });
     if (window.ONLINE && window.ONLINE.syncRivals) window.ONLINE.syncRivals();
     if (window.ONLINE && window.ONLINE.checkLeagueWins) window.ONLINE.checkLeagueWins();
     if (ACCOUNT.user()) ACCOUNT.settle();

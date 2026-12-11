@@ -23,6 +23,7 @@ CHROME = os.environ.get("CHROME")  # use an installed Chrome instead of Playwrig
 
 failures = []
 IS_ADMIN = {"v": True}
+INBOX_READ = {"v": False}
 
 
 def check(ok, what):
@@ -52,6 +53,16 @@ async def fake_db(route):
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
+    if "rpc/inbox_register" in u:
+        return await route.fulfill(status=200, body=json.dumps("tok123"), headers={"content-type": "application/json"})
+    if "rpc/inbox_fetch" in u:
+        items = [{"id": 7, "title": "Marios took your Spectrum", "body": "Marios scored 260 out of 500.", "link": "#/spectrum/ABC123", "at": "2026-12-11T10:00:00Z"}] if not INBOX_READ["v"] else []
+        return await route.fulfill(status=200, body=json.dumps(items), headers={"content-type": "application/json"})
+    if "rpc/inbox_read" in u:
+        INBOX_READ["v"] = True
+        return await route.fulfill(status=200, body="", headers={"content-type": "application/json"})
+    if "rpc/spectrum_send" in u:
+        return await route.fulfill(status=200, body="true", headers={"content-type": "application/json"})
     if "rpc/spectrum_create" in u:
         return await route.fulfill(status=200, body=json.dumps("ABC123"), headers={"content-type": "application/json"})
     if "rpc/spectrum_get" in u:
@@ -132,6 +143,13 @@ async def main():
         check(await pg.locator(".appcard a[href$='FootballLegacy.apk']").count() == 1, "website offers the Android app")
         await shot("home")
 
+        print("Notifications")
+        await pg.wait_for_selector("#inbox .inbox-item", timeout=5000)
+        check("Marios took your Spectrum" in await pg.inner_text("#inbox"), "home shows a new notification")
+        await shot("inbox")
+        await pg.click("#inbox .inbox-item .close")
+        await pg.wait_for_timeout(300)
+        check(await pg.locator("#inbox").count() == 0 and INBOX_READ["v"], "dismissing marks it read")
         print("Tutorial")
         await pg.goto(BASE + "#/top10")
         check(await pg.wait_for_selector(".howto-step", timeout=5000) is not None, "first visit shows how to play")
@@ -195,6 +213,10 @@ async def main():
             await pg.wait_for_timeout(200)
         await pg.wait_for_selector("text=Send it to your friends", timeout=5000)
         check(await pg.evaluate("!!store.data.spectrum && !!store.data.spectrum.ABC123"), "spectrum: setter creates a challenge")
+        await pg.fill(".sendform input", "Marios")
+        await pg.click(".sendform button")
+        await pg.wait_for_timeout(300)
+        check("Sent to Marios" in await pg.inner_text("#toast"), "spectrum: send the challenge to a friend's nickname")
         await shot("spectrum-setter-done")
         await pg.goto(BASE + "#/spectrum/QWE123")
         await pg.wait_for_selector(".dial input[type=range]")

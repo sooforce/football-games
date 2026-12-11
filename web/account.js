@@ -155,6 +155,7 @@ const ACCOUNT = (function () {
       try { await claimNick(old); } catch (e) { setTimeout(() => toast(`"${old}" is already taken. Choose another nickname on your profile.`, "", 4500), 800); }
     }
     await linkDevice();
+    if (typeof INBOX !== "undefined") INBOX.check();
     for (const code of store.data.leagues || []) {
       fetch(`${cfg.supabaseUrl}/rest/v1/league_members`, { method: "POST", headers: { apikey: cfg.supabaseKey, Authorization: `Bearer ${await token()}`, "Content-Type": "application/json", Prefer: "return=minimal" },
         body: JSON.stringify({ code, device: playerKey(), nick: playerNick() }) }).catch(() => {});
@@ -246,7 +247,13 @@ const ACCOUNT = (function () {
         el.innerHTML = `<h2>Your account</h2><p class="note">Signed in as <b>${esc(session.email || "")}</b>. Your nickname, progress, coins, streaks and badges are the same on every device you sign in on. Last synced: ${when}.</p>
           <form class="authform nickclaim"><label class="field"><span>Your nickname (only you can use it)</span><input type="text" maxlength="16" minlength="2" required placeholder="Choose a nickname" value="${esc(store.data.claimedNick || "")}"></label>
           <button class="btn primary" type="submit"><span>${store.data.claimedNick ? "Change nickname" : "Save nickname"}</span></button></form>
+          <label class="toggle emailpref"><input type="checkbox" checked><span>Email me when a friend challenges me or answers my Spectrum</span></label>
           <div class="actions left"><button class="btn" data-a="sync"><span>Sync now</span></button><button class="btn quiet" data-a="out"><span>Sign out</span></button><button class="btn quiet danger" data-a="del"><span>Delete my account</span></button></div>`;
+        const ep = $(".emailpref input", el);
+        api("rpc/get_email_prefs", { method: "POST", body: "{}" }).then((v) => { ep.checked = v !== false; }).catch(() => {});
+        ep.onchange = () => api("rpc/set_email_prefs", { method: "POST", body: JSON.stringify({ p_friends: ep.checked }) })
+          .then(() => toast(ep.checked ? "We'll email you about friends' challenges" : "No more friend emails", "good"))
+          .catch(() => { ep.checked = !ep.checked; toast("Couldn't save. Check your connection.", "bad"); });
         const nf = $(".nickclaim", el);
         nf.onsubmit = async (e) => {
           e.preventDefault();

@@ -394,8 +394,9 @@
     const B = window.AndroidBridge;
     if (!enabled || !B || !B.setRivals) return;
     const rooms = (store.data.rooms || []).filter((r) => r.at > Date.now() - 3 * 864e5).map((r) => r.code);
-    const cfgJson = JSON.stringify({ url: cfg.supabaseUrl, apikey: cfg.supabaseKey, key: device(), rooms, leagues: store.data.leagues || [] });
-    try { B.setRivals(cfgJson, store.data.rivals !== false && (rooms.length > 0 || (store.data.leagues || []).length > 0)); } catch (e) { /* older app */ }
+    const inbox = store.data.inbox && store.data.inbox.player === device() ? store.data.inbox.token : "";
+    const cfgJson = JSON.stringify({ url: cfg.supabaseUrl, apikey: cfg.supabaseKey, key: device(), rooms, leagues: store.data.leagues || [], inbox });
+    try { B.setRivals(cfgJson, store.data.rivals !== false && (!!inbox || rooms.length > 0 || (store.data.leagues || []).length > 0)); } catch (e) { /* older app */ }
   }
 
   /* ---------- weekly league winner ----------
