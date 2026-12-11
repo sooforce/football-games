@@ -206,6 +206,7 @@ async def main():
         await pg.goto(BASE + "#/spectrum/new")
         await pg.wait_for_selector(".dial svg")
         for r in range(5):
+            await pg.evaluate("document.getElementById('toast').hidden = true")
             await pg.fill(".search input", "Ronaldo")
             await pg.wait_for_timeout(150)
             await pg.click(".search .results button >> nth=0")
