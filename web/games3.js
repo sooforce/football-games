@@ -107,7 +107,7 @@ GAMES.missing = {
       const pitch = h(`<div class="pitch">${PITCH_LINES}</div>`);
       LU.xi.forEach((q, i) => {
         const hidden = i === state.hide;
-        const label = hidden ? `<span class="nm">${state.done ? esc(q.name) : "?"}</span>` : `<span class="nm">${esc(q.name)}</span>`;
+        const label = hidden ? `<span class="nm">${state.done ? esc(shortName(q.name)) : "?"}</span>` : `<span class="nm" title="${esc(q.name)}">${esc(shortName(q.name))}</span>`;
         pitch.append(h(`<div class="pl ${hidden ? (state.done ? (state.won ? "solved" : "failed") : "mystery") : "known"}" style="left:${q.xy[0]}%;bottom:${q.xy[1]}%">${shirt(q.num, q.country, POS_SHORT[q.pos])}${label}</div>`));
       });
       app.append(pitch);

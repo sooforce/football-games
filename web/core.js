@@ -234,6 +234,14 @@ function dailyIndex(game, order, day, seed) {
   for (let k = 0; k < n && hidden(order[pos]); k++) pos = (pos + 1) % n;
   return order[pos];
 }
+/** Short label for a shirt on the pitch: the surname, keeping particles like "van" or "de". */
+function shortName(name) {
+  const w = String(name || "").trim().split(/\s+/);
+  if (w.length < 2) return w[0] || "";
+  let i = w.length - 1;
+  while (i > 1 && /^(van|von|de|der|den|di|da|dos|das|del|la|le|ter|ten|mac|al|el)$/i.test(w[i - 1])) i--;
+  return w.slice(i).join(" ");
+}
 /** The last complete season in the data, like "2024/25" (updated by the yearly data refresh). */
 function lastSeason() { const y = (S.meta && S.meta.last_season) || 2024; return `${y}/${String(y + 1).slice(2)}`; }
 function puzzleIndex(order, day) {
@@ -834,7 +842,7 @@ function loginBonus() {
   const coins = Math.min(5 + (L.run - 1), 15);
   store.save();
   setTimeout(() => {
-    addCoins(coins, "daily visit");
+    addCoins(coins);
     toast(L.run > 1 ? `+${coins} coins: day ${L.run} in a row` : `+${coins} coins for today's visit`, "good", 2600);
   }, 900);
   if (L.run >= 14) award("loyal");
@@ -934,7 +942,7 @@ function renderProfile() {
 }
 function settingsBlock() {
   const el = h(`<section class="statblock settings"><h2>Settings</h2>
-    <div class="themepick" role="radiogroup" aria-label="Theme"><span>Theme</span><div class="seg">${[["dark", "Dark"], ["light", "Light"], ["system", "Match my device"]].map(([k, l]) => `<button data-theme="${k}" role="radio" aria-checked="${(store.data.theme || "dark") === k}" class="${(store.data.theme || "dark") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
+    <div class="themepick" role="radiogroup" aria-label="Theme"><span>Theme</span><div class="seg">${[["dark", "Dark"], ["light", "Light"], ["system", "Auto"]].map(([k, l]) => `<button data-theme="${k}" role="radio" aria-checked="${(store.data.theme || "dark") === k}" class="${(store.data.theme || "dark") === k ? "on" : ""}">${l}</button>`).join("")}</div></div>
     <div class="rivals" hidden><label class="toggle"><input type="checkbox"><span>Tell me when a friend beats me</span></label></div>
     <div class="reminder" hidden><label class="toggle"><input type="checkbox"><span>Daily reminder</span></label><input type="time" value="${esc(store.data.remindAt || "09:00")}"></div>
     <button class="btn quiet danger" data-reset>Reset all progress on this device</button></section>`);

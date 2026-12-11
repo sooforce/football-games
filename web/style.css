@@ -140,7 +140,7 @@ main { max-width: 640px; margin: 0 auto; padding: 10px 16px 48px; }
 .question::before { content: ""; position: absolute; left: 0; top: 4px; bottom: 4px; width: 4px; border-radius: 2px; background: var(--game, var(--green)); box-shadow: 0 0 14px var(--game, var(--green)); }
 .question .kicker { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; color: var(--game, var(--green)); }
 .question .help { margin-left: auto; border: 0; background: var(--surface-2); box-shadow: inset 0 0 0 1px var(--line); color: var(--muted);
-  width: 30px; height: 30px; border-radius: 50%; font-weight: 700; display: grid; place-items: center; flex: none; }
+  width: 36px; height: 36px; border-radius: 50%; font-weight: 700; display: grid; place-items: center; flex: none; }
 .question h1 { font-family: var(--display); font-stretch: 118%; font-weight: 800; font-size: 27px; line-height: 1.08; margin: 4px 0 8px; letter-spacing: -.01em; }
 .question p { margin: 0; color: var(--muted); font-size: 15px; }
 .statusbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; }
@@ -584,7 +584,7 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 @media (min-width: 560px) { .appcard { grid-template-columns: auto 1fr auto; } .appcard .btn { grid-column: auto; } }
 
 /* ---------- Who's Missing ---------- */
-.pl.known .shirt-body { fill: var(--surface-3); }
+.pl.known .shirt-body { fill: #d9e2db; }
 .pl.mystery .shirt-body { fill: var(--g-missing); }
 .pl.mystery .nm { background: var(--g-missing); color: #120a24; font-weight: 800; }
 .guessform { display: flex; gap: 8px; margin: 0 0 14px; }
@@ -661,3 +661,13 @@ a:focus-visible, button:focus-visible, [tabindex]:focus-visible { outline: 2px s
 .captcha { margin-top: 10px; }
 .admin-pick input { width: 100%; min-width: 0; }
 .ask-actions { justify-content: flex-end; margin-top: 18px; }
+
+/* Narrow phones (360px and below): keep the matchday header on screen */
+.matchday > div:last-child { min-width: 0; }
+@media (max-width: 380px) {
+  .matchday { column-gap: 12px; }
+  .matchday .num { font-size: 88px; letter-spacing: -3px; }
+  .matchday .word { font-size: 21px; }
+  .matchday .date, .matchday .next { font-size: 13px; }
+}
+.authform { margin-top: 12px; }

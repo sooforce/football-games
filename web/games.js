@@ -222,7 +222,7 @@ GAMES.lineup = {
       const pitch = h(`<div class="pitch">${PITCH_LINES}</div>`);
       LU.xi.forEach((p, i) => {
         const st = state.status[i];
-        const label = st === "open" ? `<span class="nm len">${answers[i].length} letters</span>` : `<span class="nm">${esc(p.name)}</span>`;
+        const label = st === "open" ? `<span class="nm len">${answers[i].length} letters</span>` : `<span class="nm" title="${esc(p.name)}">${esc(shortName(p.name))}</span>`;
         const b = h(`<button class="pl ${st}" style="left:${p.xy[0]}%;bottom:${p.xy[1]}%" aria-label="${p.num != null ? "Shirt " + p.num : esc(p.pos)}">${shirt(p.num, p.country, POS_SHORT[p.pos])}${label}</button>`);
         b.onclick = () => openPlayer(i);
         pitch.append(b);
