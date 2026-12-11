@@ -177,9 +177,6 @@ async def main():
             await pg.goto(BASE + f"#/{g}/practice")
             await pg.wait_for_selector(".question", timeout=10000)
             await pg.wait_for_timeout(300)
-            if g == "hotcold":
-                for n in ["Modric", "Kroos", "Kane"]:
-                    await guess(n)
             btn = pg.locator("#app button:has-text('Give up')").first
             if not await btn.count():
                 check(False, f"{g}: has a Give up button")

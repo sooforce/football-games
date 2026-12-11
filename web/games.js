@@ -450,7 +450,7 @@ GAMES.hotcold = {
       if (!state.done) {
         if (state.hints < 3) act.append(button(`Get a clue (${3 - state.hints} free)`, I.bulb, "", () => { state.hints++; save(); draw(); }));
         else if (state.hints < cl.length) act.append(coinButton("Extra clue", 15, () => { state.hints++; save(); draw(); }));
-        if (state.guesses.length >= 3) act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the secret player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
+        act.append(button("Give up", I.flag, "quiet", () => { ask("Reveal the secret player?", "Give up").then((ok) => { if (ok) { end(false); draw(); } }) }));
       }
       if (mode === "practice") act.append(button("Next player", I.shuffle, "", () => nextPractice("hotcold")));
       app.append(act);
