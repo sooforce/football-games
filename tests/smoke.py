@@ -171,6 +171,14 @@ async def main():
             check(await pg.locator("#app h1, #app .question").count() > 0, f"{g}: screen renders")
             await shot(g)
 
+        print("Support")
+        await pg.goto(BASE + "#/about")
+        await pg.wait_for_selector(".support-slot .btn")
+        await pg.evaluate("window._opened = null; window.open = (u) => { window._opened = u; }")
+        await pg.click(".support-slot .btn")
+        await pg.click("#modal [data-go]")
+        check("paypal.com/donate" in (await pg.evaluate("window._opened") or ""), "support button opens PayPal")
+        check(await pg.locator(".foot-support .btn").count() == 1, "footer has the support button")
         print("Give up")
         for g in ["top10", "legends", "lineup", "missing", "timeline", "hotcold", "career", "grid", "whoami", "transfer"]:
             await pg.goto(BASE + "#/")

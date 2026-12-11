@@ -64,6 +64,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many || one + "s"}`;
 
 /* ---------- icons ---------- */
 const I = {
+  heart: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 20.5s-7.5-4.6-9.2-9.3C1.6 7.8 3.8 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.4 0 5.6 3.3 4.4 6.7-1.7 4.7-9.2 9.3-9.2 9.3z"/></svg>',
   crest: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z"/><path d="M12 7.5l1.4 2.9 3.1.4-2.3 2.2.6 3.1-2.8-1.5-2.8 1.5.6-3.1-2.3-2.2 3.1-.4z"/></svg>',
   missing: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.3a2.6 2.6 0 0 1 5 .9c0 1.7-2.5 2.2-2.5 3.8"/><path d="M12 17.2v.1"/></svg>',
   timeline: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 12h18"/><circle cx="6" cy="12" r="2" fill="currentColor"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="18" cy="12" r="2" fill="currentColor"/><path d="M6 6v3M12 15v3M18 6v3"/></svg>',
@@ -469,8 +470,10 @@ function button(label, icon, cls, fn) {
   return b;
 }
 function footer() {
-  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>${window.AndroidBridge || onApple() ? "" : `<a href="${APK_URL}" rel="noopener">Android app</a>`}</nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> and <a href="https://github.com/dcaribou/transfermarkt-datasets" target="_blank" rel="noopener">transfermarkt-datasets</a> (seasons to ${lastSeason()}, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
+  const el = h(`<div class="foot"><img class="foot-logo" src="icons/wordmark.png" alt="${APP_NAME}" width="160" height="66" loading="lazy"><p class="motto foot-motto">Know the game. <span>Own the Legacy.</span></p><p style="margin:0 0 8px"><button data-feedback>Report a problem or suggest something</button></p><div class="foot-support"></div><nav class="foot-links" aria-label="About"><a href="#/about">About</a><a href="#/privacy">Privacy</a><a href="#/terms">Terms</a>${window.AndroidBridge || onApple() ? "" : `<a href="${APK_URL}" rel="noopener">Android app</a>`}</nav><p style="margin:0">Player stats and transfers: Transfermarkt data via <a href="https://github.com/salimt/football-datasets" target="_blank" rel="noopener">football-datasets</a> and <a href="https://github.com/dcaribou/transfermarkt-datasets" target="_blank" rel="noopener">transfermarkt-datasets</a> (seasons to ${lastSeason()}, transfers to summer 2025).<br>Line-ups: <a href="https://github.com/statsbomb/open-data" target="_blank" rel="noopener">StatsBomb Open Data</a> and checked match reports.<br>Fan-made game. Not affiliated with any club, league or federation. No ads and no tracking cookies.</p></div>`);
   $("[data-feedback]", el).onclick = () => openFeedback();
+  const sb = supportButton();
+  if (sb) $(".foot-support", el).append(sb);
   return el;
 }
 function openFeedback() {
@@ -702,7 +705,26 @@ function resultActions(game, mode, card, practiceKey) {
   const act = h(`<div class="actions"></div>`);
   act.append(button("Share result", I.share, "primary", () => showCard({ ...card, game, mode })));
   if (mode === "practice" && practiceKey != null) act.append(challengeButton(game, practiceKey, card.scoreText || String(card.score)));
+  else { const sb = supportButton(); if (sb) act.append(sb); }
   return act;
+}
+
+/* ================= SUPPORT (voluntary donations) ================= */
+function openSupport() {
+  const url = (window.FB_CONFIG || {}).supportUrl;
+  if (!url) return;
+  if (window.AndroidBridge && window.AndroidBridge.openUrl) window.AndroidBridge.openUrl(url);
+  else window.open(url, "_blank", "noopener");
+}
+/** "Support Football Legacy": a quiet link, never in the way of a puzzle. */
+function supportButton(cls = "quiet") {
+  if (!(window.FB_CONFIG || {}).supportUrl) return null;
+  const b = button("Support Football Legacy", I.heart, `${cls} support`, () => sheet(`<div class="head"><div><h2>Support Football Legacy</h2><p>Free to play, always</p></div><button class="close" aria-label="Close">${I.close}</button></div>
+    <p class="note" style="font-size:15px">Football Legacy is made by one football fan in Cyprus, with no ads. If you enjoy it, a small donation helps pay for running it and building new games. It's completely optional, and every daily puzzle stays free.</p>
+    <div class="actions" style="justify-content:center"><button class="btn primary" data-go>${I.heart}<span>Donate with PayPal</span></button></div>
+    <p class="note" style="text-align:center">You'll leave the game to pay on PayPal's site. Donations don't buy coins or other in-game benefits.</p>`));
+  b.addEventListener("click", () => setTimeout(() => { const go = $("#modal [data-go]"); if (go) go.onclick = () => { $("#modal").hidden = true; $("#modal").innerHTML = ""; openSupport(); }; }, 0));
+  return b;
 }
 
 /* ================= HOME ================= */

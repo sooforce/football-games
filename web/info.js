@@ -9,6 +9,7 @@ const CHANGELOG = [
     "224 more players, including the season's breakthrough names.",
     "Give up now works in every game, including in the Android app.",
     "Small fixes: the home page fits narrow phones, and shirts on the pitch show surnames in full.",
+    "Enjoying the game? You can now support it with an optional donation (About page).",
   ]],
   ["2.4", "December 2026", [
     "Three new daily games: Club Legends, Who's Missing and Timeline.",
@@ -70,15 +71,20 @@ function renderAbout() {
     <p>Spotted a mistake? Use the report button at the bottom of any page. Every report is read.</p>
     <h2>Contact</h2>
     <p>Write to ${contactLine()}.</p>
+    <h2>Support the game</h2>
+    <p>Football Legacy is free, with no ads. If you enjoy it, you can help with a voluntary donation; every daily puzzle stays free either way.</p>
+    <div class="actions left support-slot"></div>
     <p class="muted small">Version ${APP_VERSION}. <button class="linkbtn" data-whatsnew>What's new</button></p>
     <div class="actions"><a class="btn" href="#/privacy"><span>Privacy policy</span></a><a class="btn" href="#/terms"><span>Terms of use</span></a></div>`);
   $("[data-whatsnew]", app).onclick = () => showWhatsNew(true);
+  const sb = supportButton("primary");
+  if (sb) $(".support-slot", app).append(sb); else $(".support-slot", app).remove();
 }
 
 function renderPrivacy() {
   infoPage("Privacy policy", `
     <p class="muted">Last updated ${POLICY_DATE}</p>
-    <p>This policy explains what Football Legacy (the website at sooforce.github.io/football-games and the Android app) collects, why, and what you can do about it. In short: no ads, no tracking cookies, no selling of data, and as little personal data as possible.</p>
+    <p>This policy explains what Football Legacy (the website at sooforce.github.io/football-games and the Android app) collects, why, and what you can do about it. In short: no ads, no tracking cookies, no selling of data, and as little personal data as possible. Donations are optional and handled by PayPal.</p>
     <h2>Who is responsible</h2>
     <p>Football Legacy is run by sooforce, an independent developer based in Cyprus. Contact: ${contactLine()}.</p>
     <h2>What stays on your device</h2>
@@ -101,6 +107,8 @@ function renderPrivacy() {
     <p>If you turn on "Tell me when a friend beats me", the app checks the public leaderboards about once an hour for your leagues and head-to-head rooms. It sends only your player code and those league and room codes.</p>
     <h2>Who handles it</h2>
     <p>We use a small number of trusted service providers to host the website and app downloads, run the database and sign-in, keep backups and protect sign-in from automated abuse. They only process data to provide these services to us, under their own privacy and security terms. We don't sell your data or share it with anyone else.</p>
+    <h2>If you donate</h2>
+    <p>Donations are handled by PayPal on its own site; we never see your card or bank details. PayPal shares your name, email address and the amount with us so we can see who donated, and we keep that only for our records and tax purposes. PayPal's privacy policy applies to the payment.</p>
     <h2>How long we keep it</h2>
     <p>Results and usage counts are kept while the game runs, because leaderboards and the hall of fame show history. Error reports and messages are kept until they've been dealt with. Synced progress is kept until you delete it or ask us to.</p>
     <h2>Your rights</h2>
@@ -126,6 +134,8 @@ function renderTerms() {
       <li>Don't misuse the report button, leagues or head-to-head rooms.</li>
     </ul>
     <p>We may hide nicknames, remove scores or block devices that break these rules.</p>
+    <h2>Donations</h2>
+    <p>You can support Football Legacy with a voluntary donation through PayPal. Donations are gifts: they don't buy coins, features or any other benefit, and they aren't refundable except where the law requires. PayPal's own terms apply to the payment.</p>
     <h2>Coins</h2>
     <p>Coins are a free in-game currency for hints. They have no money value and can't be bought, sold or exchanged.</p>
     <h2>Availability</h2>
