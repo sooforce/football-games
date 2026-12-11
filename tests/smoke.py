@@ -52,6 +52,18 @@ async def fake_db(route):
     if "/auth/v1/verify" in u:
         body = {"access_token": "t", "refresh_token": "r", "expires_in": 3600, "user": {"id": "00000000-0000-0000-0000-000000000001", "email": "fan@example.com"}}
         return await route.fulfill(status=200, body=json.dumps(body), headers={"content-type": "application/json"})
+    if "rpc/spectrum_create" in u:
+        return await route.fulfill(status=200, body=json.dumps("ABC123"), headers={"content-type": "application/json"})
+    if "rpc/spectrum_get" in u:
+        game = {"nick": "Marios", "device": "other-device-1", "rounds": [{"cat": i, "player": 8198} for i in range(5)]}
+        return await route.fulfill(status=200, body=json.dumps(game), headers={"content-type": "application/json"})
+    if "rpc/spectrum_submit" in u:
+        g = json.loads(req.post_data)["p_guesses"]
+        t = [45, 90, 120, 10, 170]
+        sc = [100 if abs(a - b) <= 3 else 60 if abs(a - b) <= 8 else 30 if abs(a - b) <= 15 else 0 for a, b in zip(t, g)]
+        return await route.fulfill(status=200, body=json.dumps({"targets": t, "guesses": g, "scores": sc, "total": sum(sc)}), headers={"content-type": "application/json"})
+    if "rpc/spectrum_rematch" in u:
+        return await route.fulfill(status=200, body="null", headers={"content-type": "application/json"})
     if "rpc/claim_nick" in u:
         nick = json.loads(req.post_data or "{}").get("p_nick", "")
         if nick == "TakenName":
@@ -171,6 +183,30 @@ async def main():
             check(await pg.locator("#app h1, #app .question").count() > 0, f"{g}: screen renders")
             await shot(g)
 
+        print("Spectrum")
+        await pg.goto(BASE + "#/")
+        await pg.goto(BASE + "#/spectrum/new")
+        await pg.wait_for_selector(".dial svg")
+        for r in range(5):
+            await pg.fill(".search input", "Ronaldo")
+            await pg.wait_for_timeout(150)
+            await pg.click(".search .results button >> nth=0")
+            await pg.click("#app .actions .btn.primary")
+            await pg.wait_for_timeout(200)
+        await pg.wait_for_selector("text=Send it to your friends", timeout=5000)
+        check(await pg.evaluate("!!store.data.spectrum && !!store.data.spectrum.ABC123"), "spectrum: setter creates a challenge")
+        await shot("spectrum-setter-done")
+        await pg.goto(BASE + "#/spectrum/QWE123")
+        await pg.wait_for_selector(".dial input[type=range]")
+        await shot("spectrum-guess")
+        vals = [44, 80, 135, 10, 100]
+        for v in vals:
+            await pg.evaluate(f"(() => {{ const r = document.querySelector('.dial input[type=range]'); r.value = {v}; r.dispatchEvent(new Event('input')); }})()")
+            await pg.click("#app .actions .btn.primary")
+            await pg.wait_for_timeout(200)
+        await pg.wait_for_selector(".spec-round", timeout=5000)
+        check(await pg.locator(".spec-round").count() == 5 and "260" in await pg.inner_text("#app .final"), "spectrum: friend's guesses are scored in bands")
+        await shot("spectrum-reveal")
         print("Support")
         await pg.goto(BASE + "#/about")
         await pg.wait_for_selector(".support-slot .btn")

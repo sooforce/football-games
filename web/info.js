@@ -1,9 +1,12 @@
 /* Football Legacy: About, Privacy, Terms, and the "What's new" sheet. */
 "use strict";
 
-const APP_VERSION = "2.5";
+const APP_VERSION = "2.6";
 const POLICY_DATE = "11 December 2026";
 const CHANGELOG = [
+  ["2.6", "December 2026", [
+    "New: Spectrum, a challenge between friends. Name five footballers for five secret arrows, send the link, and see who reads you best.",
+  ]],
   ["2.5", "December 2026", [
     "The full 2025/26 season is in: new Top 10 lists, and every \"since\" list and career total now runs to 2025/26.",
     "224 more players, including the season's breakthrough names.",
